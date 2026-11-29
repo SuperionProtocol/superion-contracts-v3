@@ -84,7 +84,7 @@ Addresses, bytecode check and smoke-test transactions: see [README](README.md).
 First public snapshot (commit `5036bd8`): `SuperionJobMarketplaceV3` with blockhash-based committee draw,
 21 tests. Kept unchanged under the tag `audit-v3-snapshot-1`.
 
-## 2026-11-29 — absent verifier rule (LOCAL ONLY, not deployed, not audited)
+## 2026-11-29: absent verifier rule (LOCAL ONLY, not deployed, not audited)
 - A juror who does not vote is no longer slashed nor suspended from the active-verifier fee pool; it only gets no vote fee (`VerifierAbsent` event).
 - New mission parameter `responseWindow` (default 600 s, bounds 300 s .. 1 day): a seated juror must commit before `seatDeadline`.
 - `replaceAbsent(jobId, seat)` / `seatReplacement(jobId)`: permissionless VRF replacement (size-1 draw on the same FrozenVrfDraw engine,

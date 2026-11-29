@@ -514,8 +514,8 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
     /// Pays the equal vote fee to every revealer of `round` out of `pot`.
     /// ABSENT-VERIFIER-2026-11-29: non-revealers are no longer penalized (no slash, no fee-pool exclusion); they only
     /// get no fee. VerifierAbsent is emitted so repeated no-shows stay publicly visible.
-    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty, address bt)
-        internal returns (uint256 potLeft)
+    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty, uint256 noReveal, address bt)
+        internal returns (uint256 potLeft, uint256 toBurn)
     {
         address[] storage committee = _committees[jobId][round];
         potLeft = pot;
@@ -533,6 +533,9 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
                 }
             } else {
                 emit VerifierAbsent(jobId, v);
+                // NO-REVEAL-PENALTY-2026-11-29: committed (2) but never revealed => small penalty, no pool suspension.
+                // A pure no-show (1: never committed) is never penalized.
+                if (mv == 2) toBurn += _penalize(jobId, v, noReveal);
             }
         }
     }
@@ -563,18 +566,22 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         uint256 tokBurn;  // bond token (SUPER or payment token) that would otherwise be burned
         address bt = _bondToken(jobId);
 
-        uint256 bondLeft = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty, bt);
+        uint256 nr = (d.penalty * terms.noRevealPenaltyBps(jobId)) / BPS; // NO-REVEAL-PENALTY-2026-11-29
+        (uint256 bondLeft, uint256 nrBurn) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty, nr, bt);
+        toBurn = nrBurn;
         uint256 feesFromBond = d.bond - bondLeft;
         d.bond = 0;
 
         uint256 appealLeft;
         if (dr == 1) {
-            appealLeft = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty, bt);
+            (appealLeft, nrBurn) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty, nr, bt);
+            toBurn += nrBurn;
             d.appealBond = 0;
             if (providerValid != d.outcomeValid) {
                 // Approved policy: only an actual appeal-jury reversal penalizes the
                 // former majority. An arbitral reversal exempts those votes.
-                // ABSENT-VERIFIER-2026-11-29: non-revealers are never penalized.
+                // ABSENT-VERIFIER-2026-11-29: no-shows are never penalized; commit-without-reveal only gets the small
+                // NO-REVEAL penalty in _processRound (at most one penalty per duty: an overturned voter revealed).
                 if (!byArbiter) {
                     uint8 wrong = d.outcomeValid ? 3 : 4;
                     address[] storage c0 = _committees[jobId][0];

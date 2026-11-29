@@ -30,7 +30,13 @@ const MARKETPLACE_V3_PARAMS_TESTNET = {
   minVoteFee: S(10),
   maxVoteFee: S(5000),
   verifierShareBps: 0,         // FEES-2026-11-26 : nouveau champ (part des vérificateurs actifs) ; 0 = ancien partage inchangé
-  responseWindow: 600,         // VERIFICATEUR-ABSENT-2026-11-29 : 10 minutes pour engager son vote, sinon remplacement (bornes 5 min .. 1 jour)
+  // VERIFICATEUR-ABSENT-2026-11-29 (Mensur, 29 nov 14:40) : 2 heures pour engager son vote, sinon remplacement
+  // (bornes 5 min .. 1 jour). Pour des essais rapides sur testnet on peut mettre 600 (10 min).
+  // IMPORTANT : un remplacement n'est possible qu'avant la fin de la fenêtre d'engagement du tour
+  // (voteCommitWindow). Il faut donc voteCommitWindow > responseWindow ; recommandé : >= 2 x responseWindow
+  // (ex. 4 h pour 2 h, 1 h pour 10 min). Avec 150 s ci-dessus, le remplacement ne se déclenche jamais.
+  responseWindow: 7200,
+  noRevealPenaltyBps: 1000,    // PENALITE-NON-REVELATION-2026-11-29 : engagé mais pas révélé = 10 % de la pénalité de la mission (max 25 %)
 };
 
 // Mainnet : fenêtres réalistes (jours) ; arbitrationWindow (14 j) > chemin Governor+Timelock (~8 j).

@@ -7,7 +7,9 @@
   "scripts": {
     "prepare-deps": "python3 helpers/prepare-safe.py && python3 helpers/prepare-chainlink.py",
     "compile": "hardhat compile",
-    "test": "hardhat test --network hardhat"
+    "test": "hardhat test --network hardhat",
+    "keeper": "node scripts/keeper/replace-keeper.cjs",
+    "keeper:e2e-local": "hardhat run --network localhost scripts/keeper/e2e-local.cjs"
   },
   "dependencies": {
     "@openzeppelin/contracts": "^5.6.1",

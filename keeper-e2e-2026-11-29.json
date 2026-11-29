@@ -1,0 +1,74 @@
+{
+  "warning": "LOCAL Hardhat node 31337 only; VRF = local mock playing Chainlink; nothing deployed on any public network",
+  "steps": [
+    {
+      "name": "deployed locally",
+      "market": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+      "responseWindow": 7200,
+      "commitWindow": 14400,
+      "keeper": "0xdD2FD4581271e230360230F9337D5c0430Bf44C0"
+    },
+    {
+      "name": "A1 keeper before 2 h: nothing to do",
+      "actions": 0
+    },
+    {
+      "name": "A2 dry-run after 2 h: would replace seat 2, nothing sent",
+      "gasEstimate": "1127704"
+    },
+    {
+      "name": "A3 keeper sends replaceAbsent",
+      "tx": "0x0fa0c955648309e9631c94f634d4c77545eee33a0395cfec9ae6c6e8cc59b0d6",
+      "gasUsed": "1101879",
+      "drawKey": "2"
+    },
+    {
+      "name": "A4 keeper waits while the VRF answer is on its way"
+    },
+    {
+      "name": "A5 local mock plays Chainlink: VRF answer delivered"
+    },
+    {
+      "name": "A6 keeper sends seatReplacement",
+      "tx": "0xe482747d1f17213331e11f3ce305897c3c50edb36bfcab8c4a4cfb9e8bc3b8e5",
+      "gasUsed": "243809",
+      "absent": "0xBcd4042DE499D14e55001CcbB24a551F3b954096",
+      "newcomer": "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
+    },
+    {
+      "name": "A7 dispute resolved: provider paid, 3 voters paid (newcomer included), absent juror unpaid and not penalized",
+      "status": "Finalized",
+      "paid": [
+        "0x2546BcD3c84621e976D8185a91A922aE77ECEc30",
+        "0xFABB0ac9d68B0B445fB7357272Ff202C5651694a",
+        "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
+      ],
+      "absentBondUnchanged": "1000000000000000000000"
+    },
+    {
+      "name": "B1 keeper sends replaceAbsent; the VRF answer is lost",
+      "drawKey": "2"
+    },
+    {
+      "name": "B2 keeper retries after expiry: old draw closed, new draw requested",
+      "oldKey": "2",
+      "newKey": "3"
+    },
+    {
+      "name": "B3 newcomer seated, votes; dispute resolved (creator refunded)",
+      "newcomer": "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955",
+      "status": "Refunded"
+    },
+    {
+      "name": "C1 keeper refuses to run when the chain is not explicitly allowed (default: 31337 only)"
+    },
+    {
+      "name": "C2 no key => dry-run forced; the private key never appears in any keeper output (checked on every run)"
+    },
+    {
+      "name": "C3 market paused => keeper does nothing"
+    }
+  ],
+  "market": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+  "result": "ALL CHECKS PASSED"
+}

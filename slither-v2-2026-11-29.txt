@@ -1,0 +1,2084 @@
+
+Detector: arbitrary-send-eth
+TimelockController._execute(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#410-413) sends eth to arbitrary user
+	Dangerous calls:
+	- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#411)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#functions-that-send-ether-to-arbitrary-destinations
+
+Detector: arbitrary-send-eth
+Governor._executeOperations(uint256,address[],uint256[],bytes[],bytes32) (node_modules/@openzeppelin/contracts/governance/Governor.sol#434-445) sends eth to arbitrary user
+	Dangerous calls:
+	- (success,returndata) = targets[i].call{value: values[i]}(calldatas[i]) (node_modules/@openzeppelin/contracts/governance/Governor.sol#442)
+Governor.relay(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/Governor.sol#656-659) sends eth to arbitrary user
+	Dangerous calls:
+	- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/Governor.sol#657)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#functions-that-send-ether-to-arbitrary-destinations
+
+Detector: weak-prng
+SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357) uses a weak PRNG: "start = uint256(keccak256(bytes)(abi.encode(seed,bh,jobId))) % n (contracts/v2/SuperionJobMarketplaceV2.sol#341)" 
+SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357) uses a weak PRNG: "v = verifierList[(start + i) % n] (contracts/v2/SuperionJobMarketplaceV2.sol#343)" 
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#weak-PRNG
+
+Detector: incorrect-exp
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) has bitwise-xor operator ^ instead of the exponentiation operator **: 
+	 - inverse = (3 * denominator) ^ 2 (node_modules/@openzeppelin/contracts/utils/math/Math.sol#259)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-exponentiation
+
+Detector: msg-value-in-nonpayable
+GovernorTimelockControl._executeOperations(uint256,address[],uint256[],bytes[],bytes32) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#97-108) uses msg.value but is not reachable from any payable function
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#msgvalue-in-nonpayable
+
+Detector: shadowing-state
+Governor._name (node_modules/@openzeppelin/contracts/governance/Governor.sol#48) shadows:
+	- EIP712._name (node_modules/@openzeppelin/contracts/utils/cryptography/EIP712.sol#49)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#state-variable-shadowing
+
+Detector: unchecked-transfer
+MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256) (contracts/test/FeesMocks.sol#67-82) ignores return value by IERC20(tokenIn).transferFrom(msg.sender,address(this),pull) (contracts/test/FeesMocks.sol#78)
+MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256) (contracts/test/FeesMocks.sol#67-82) ignores return value by superToken.transfer(to,out) (contracts/test/FeesMocks.sol#81)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unchecked-transfer
+
+Detector: uninitialized-state
+SuperionJobMarketplaceV2._committees (contracts/v2/SuperionJobMarketplaceV2.sol#107) is never initialized. It is used in:
+	- SuperionJobMarketplaceV2.committeeOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#188)
+	- SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357)
+	- SuperionJobMarketplaceV2.majorityOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#408-416)
+	- SuperionJobMarketplaceV2.resolveDispute(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#418-427)
+	- SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471)
+	- SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520)
+	- SuperionJobMarketplaceV2._payVerifiers(uint256,uint8,uint256,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#522-530)
+MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base.memberRound (contracts/v3/MarketV3Base.sol#102) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) is never initialized. It is used in:
+	- MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185)
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base._clockAnchor (contracts/v3/MarketV3Base.sol#113) is never initialized. It is used in:
+	- MarketV3Base._activeTimestamp() (contracts/v3/MarketV3Base.sol#180-183)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-state-variables
+
+Detector: uninitialized-state
+SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) is never initialized. It is used in:
+	- SuperionMarketV3Seats._activeTimestamp() (contracts/v3/SuperionMarketV3Seats.sol#183-186)
+SuperionMarketV3Seats._committees (contracts/v3/SuperionMarketV3Seats.sol#36) is never initialized. It is used in:
+	- SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97)
+	- SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154)
+	- SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179)
+SuperionMarketV3Seats.verifierList (contracts/v3/SuperionMarketV3Seats.sol#41) is never initialized. It is used in:
+	- SuperionMarketV3Seats._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#193-213)
+SuperionMarketV3Seats._clockAnchor (contracts/v3/SuperionMarketV3Seats.sol#43) is never initialized. It is used in:
+	- SuperionMarketV3Seats._activeTimestamp() (contracts/v3/SuperionMarketV3Seats.sol#183-186)
+SuperionMarketV3Seats._protectedDeadline (contracts/v3/SuperionMarketV3Seats.sol#44) is never initialized. It is used in:
+	- SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-state-variables
+
+Detector: uninitialized-state
+MarketV3Base._committees (contracts/v3/MarketV3Base.sol#97) is never initialized. It is used in:
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- SuperionJobMarketplaceV3.committeeOfRound(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#118)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445)
+	- SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#517-541)
+	- SuperionJobMarketplaceV3._countVotes(uint256,uint256,uint8) (contracts/v3/SuperionJobMarketplaceV3.sol#543-546)
+	- SuperionJobMarketplaceV3._payWinners(uint256,uint256,uint8,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#548-557)
+	- SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#559-622)
+MarketV3Base.memberRound (contracts/v3/MarketV3Base.sol#102) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+MarketV3Base.seatDeadline (contracts/v3/MarketV3Base.sol#121) is never initialized. It is used in:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-state-variables
+
+Detector: divide-before-multiply
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse = (3 * denominator) ^ 2 (node_modules/@openzeppelin/contracts/utils/math/Math.sol#259)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse *= 2 - denominator * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#263)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse *= 2 - denominator * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#264)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse *= 2 - denominator * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#265)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse *= 2 - denominator * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#266)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse *= 2 - denominator * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#267)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- denominator = denominator / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#244)
+	- inverse *= 2 - denominator * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#268)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:
+	- low = low / twos (node_modules/@openzeppelin/contracts/utils/math/Math.sol#247)
+	- result = low * inverse (node_modules/@openzeppelin/contracts/utils/math/Math.sol#274)
+Math.invMod(uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#317-363) performs a multiplication on the result of a division:
+	- quotient = gcd / remainder (node_modules/@openzeppelin/contracts/utils/math/Math.sol#339)
+	- (gcd,remainder) = (remainder,gcd - remainder * quotient) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#341-348)
+MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256) (contracts/test/FeesMocks.sol#67-82) performs a multiplication on the result of a division:
+	- pull = (amountIn * pullBps) / 10_000 (contracts/test/FeesMocks.sol#76)
+	- out = (pull * rate) / 1e18 (contracts/test/FeesMocks.sol#79)
+SuperionJobMarketplaceV2._payVerifiers(uint256,uint8,uint256,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#522-530) performs a multiplication on the result of a division:
+	- share = pool / winners (contracts/v2/SuperionJobMarketplaceV2.sol#524)
+	- pool - share * winners (contracts/v2/SuperionJobMarketplaceV2.sol#529)
+SuperionJobMarketplaceV2._payProvider(uint256,SuperionJobMarketplaceV2.Job) (contracts/v2/SuperionJobMarketplaceV2.sol#543-561) performs a multiplication on the result of a division:
+	- fee = (budget * j.feeBps) / BPS (contracts/v2/SuperionJobMarketplaceV2.sol#549)
+	- burned = (fee * j.burnShareBps) / BPS (contracts/v2/SuperionJobMarketplaceV2.sol#550)
+SuperionStakingV2._distribute(uint256) (contracts/v2/SuperionStakingV2.sol#159-176) performs a multiplication on the result of a division:
+	- increment = (pool * PRECISION) / supply (contracts/v2/SuperionStakingV2.sol#165)
+	- _requeue(distributed * PRECISION - increment * supply) (contracts/v2/SuperionStakingV2.sol#175)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#divide-before-multiply
+
+Detector: divide-before-multiply
+SuperionJobMarketplaceV3._payWinners(uint256,uint256,uint8,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#548-557) performs a multiplication on the result of a division:
+	- share = pool / winners (contracts/v3/SuperionJobMarketplaceV3.sol#551)
+	- pool - share * winners (contracts/v3/SuperionJobMarketplaceV3.sol#556)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#divide-before-multiply
+
+Detector: incorrect-equality
+TimelockController.getOperationState(bytes32) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#205-216) uses a dangerous strict equality:
+	- timestamp == 0 (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#207)
+TimelockController.getOperationState(bytes32) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#205-216) uses a dangerous strict equality:
+	- timestamp == DONE_TIMESTAMP (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#209)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+
+Detector: incorrect-equality
+SuperionFeeDistributor.claim(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#239-249) uses a dangerous strict equality:
+	- amount == 0 (contracts/fees/SuperionFeeDistributor.sol#243)
+SuperionFeeDistributor.rollover(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#253-266) uses a dangerous strict equality:
+	- noWeight = staking.getPastTotalSupply(tS) == 0 (contracts/fees/SuperionFeeDistributor.sol#260)
+SuperionFeeDistributor.stakerClaimable(address,uint256,address) (contracts/fees/SuperionFeeDistributor.sol#227-236) uses a dangerous strict equality:
+	- total == 0 (contracts/fees/SuperionFeeDistributor.sol#232)
+SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307) uses a dangerous strict equality:
+	- burned < minSuperOut || burned == 0 (contracts/fees/SuperionFeeDistributor.sol#304)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+
+Detector: incorrect-equality
+SuperionJobMarketplaceV3.effectiveProtectedDeadline(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#110-113) uses a dangerous strict equality:
+	- deadline == 0 (contracts/v3/SuperionJobMarketplaceV3.sol#112)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+
+Detector: reentrancy-no-eth
+Reentrancy in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	External calls:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+	State variables written after the call(s):
+	- d.state = State.Failed (contracts/vrf/FrozenVrfDraw.sol#91)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.state = State.Failed (contracts/vrf/FrozenVrfDraw.sol#93)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.requestId = id (contracts/vrf/FrozenVrfDraw.sol#94)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.need = penalty (contracts/vrf/FrozenVrfDraw.sol#98)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.listed = true (contracts/vrf/FrozenVrfDraw.sol#98)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+
+Detector: reentrancy-no-eth
+Reentrancy in SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541):
+	External calls:
+	- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v2/SuperionJobMarketplaceV2.sol#540)
+		- verifiers[moved].indexPlus1 = uint32(idx + 1) (contracts/v2/SuperionJobMarketplaceV2.sol#221)
+		- v.indexPlus1 = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#224)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#487)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- d.bond = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#492)
+	SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106)
+	- SuperionJobMarketplaceV2.majorityOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#408-416)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- verifiers[v].duties -= 1 (contracts/v2/SuperionJobMarketplaceV2.sol#482)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#487)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	- staking.slash(j.provider,slashAmt) (contracts/v2/SuperionJobMarketplaceV2.sol#505)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v2/SuperionJobMarketplaceV2.sol#515)
+		- j.budget = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#573)
+		- j.status = Status.Refunded (contracts/v2/SuperionJobMarketplaceV2.sol#574)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in MockHookToken._update(address,address,uint256) (contracts/test/FeesMocks.sol#33-43):
+	External calls:
+	- (ok,ret) = hookTarget.call(hookData) (contracts/test/FeesMocks.sol#37)
+	State variables written after the call(s):
+	- _inHook = false (contracts/test/FeesMocks.sol#41)
+	MockHookToken._inHook (contracts/test/FeesMocks.sol#28) can be used in cross function reentrancies:
+	- MockHookToken._update(address,address,uint256) (contracts/test/FeesMocks.sol#33-43)
+Reentrancy in SuperionJobMarketplaceV2.assignJob(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#244-253):
+	External calls:
+	- staking.lock(msg.sender,lockAmt) (contracts/v2/SuperionJobMarketplaceV2.sol#248)
+	State variables written after the call(s):
+	- j.provider = msg.sender (contracts/v2/SuperionJobMarketplaceV2.sol#249)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+	- j.lockedStake = lockAmt (contracts/v2/SuperionJobMarketplaceV2.sol#250)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+	- j.status = Status.Assigned (contracts/v2/SuperionJobMarketplaceV2.sol#251)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in SuperionJobMarketplaceV2.reclaimExpired(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#284-290):
+	External calls:
+	- _unlockProvider(j) (contracts/v2/SuperionJobMarketplaceV2.sol#288)
+		- staking.unlock(j.provider,amt) (contracts/v2/SuperionJobMarketplaceV2.sol#567)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v2/SuperionJobMarketplaceV2.sol#289)
+		- j.budget = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#573)
+		- j.status = Status.Refunded (contracts/v2/SuperionJobMarketplaceV2.sol#574)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in SuperionJobMarketplaceV2.registerVerifier() (contracts/v2/SuperionJobMarketplaceV2.sol#190-200):
+	External calls:
+	- staking.lock(msg.sender,bond) (contracts/v2/SuperionJobMarketplaceV2.sol#195)
+	State variables written after the call(s):
+	- verifierList.push(msg.sender) (contracts/v2/SuperionJobMarketplaceV2.sol#197)
+	SuperionJobMarketplaceV2.verifierList (contracts/v2/SuperionJobMarketplaceV2.sol#113) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifierCount() (contracts/v2/SuperionJobMarketplaceV2.sol#187)
+	- SuperionJobMarketplaceV2.verifierList (contracts/v2/SuperionJobMarketplaceV2.sol#113)
+	- v.bond = bond (contracts/v2/SuperionJobMarketplaceV2.sol#196)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+	- v.indexPlus1 = uint32(verifierList.length) (contracts/v2/SuperionJobMarketplaceV2.sol#198)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#463)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- verifiers[v].duties -= 1 (contracts/v2/SuperionJobMarketplaceV2.sol#460)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#463)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	- _unlockProvider(j) (contracts/v2/SuperionJobMarketplaceV2.sol#465)
+		- staking.unlock(j.provider,amt) (contracts/v2/SuperionJobMarketplaceV2.sol#567)
+	State variables written after the call(s):
+	- d.bond = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#467)
+	SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106)
+	- SuperionJobMarketplaceV2.majorityOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#408-416)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- _unlockProvider(j) (contracts/v2/SuperionJobMarketplaceV2.sol#465)
+		- j.lockedStake = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#566)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+	- _refundCreator(jobId,j) (contracts/v2/SuperionJobMarketplaceV2.sol#469)
+		- j.budget = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#573)
+		- j.status = Status.Refunded (contracts/v2/SuperionJobMarketplaceV2.sol#574)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307):
+	External calls:
+	- r.swapExactInToSuper(token,amountIn,minSuperOut,address(this),deadline) (contracts/fees/SuperionFeeDistributor.sol#299)
+	State variables written after the call(s):
+	- burnReserve[token] += unspent (contracts/fees/SuperionFeeDistributor.sol#302)
+	SuperionFeeDistributor.burnReserve (contracts/fees/SuperionFeeDistributor.sol#86) can be used in cross function reentrancies:
+	- SuperionFeeDistributor.addBurnReserve(address,uint256) (contracts/fees/SuperionFeeDistributor.sol#178-183)
+	- SuperionFeeDistributor.burnReserve (contracts/fees/SuperionFeeDistributor.sol#86)
+	- liabilities[token] += unspent (contracts/fees/SuperionFeeDistributor.sol#302)
+	SuperionFeeDistributor.liabilities (contracts/fees/SuperionFeeDistributor.sol#88) can be used in cross function reentrancies:
+	- SuperionFeeDistributor.addBurnReserve(address,uint256) (contracts/fees/SuperionFeeDistributor.sol#178-183)
+	- SuperionFeeDistributor.liabilities (contracts/fees/SuperionFeeDistributor.sol#88)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+
+Detector: reentrancy-no-eth
+Reentrancy in SuperionJobMarketplaceV3._createJob(address,uint256,uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#203-235):
+	External calls:
+	- (j.feeBps,j.burnShareBps,j.treasuryShareBps) = terms.bind(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#222)
+	State variables written after the call(s):
+	- j.creator = msg.sender (contracts/v3/SuperionJobMarketplaceV3.sol#227)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.budget = budget (contracts/v3/SuperionJobMarketplaceV3.sol#228)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.treasury = treasury (contracts/v3/SuperionJobMarketplaceV3.sol#229)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.deadline = uint64(block.timestamp + duration) (contracts/v3/SuperionJobMarketplaceV3.sol#230)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.status = Status.Open (contracts/v3/SuperionJobMarketplaceV3.sol#231)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.jobURI = jobURI (contracts/v3/SuperionJobMarketplaceV3.sol#232)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659):
+	External calls:
+	- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+		- totalVerifierBond -= v.bond (contracts/v3/SuperionJobMarketplaceV3.sol#187)
+	MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- SuperionJobMarketplaceV3.maxJobBudget() (contracts/v3/SuperionJobMarketplaceV3.sol#125-128)
+	- MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107)
+	- _removeFromList(v) (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+		- verifiers[moved].indexPlus1 = uint32(idx + 1) (contracts/v3/SuperionJobMarketplaceV3.sol#183)
+		- v.indexPlus1 = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#186)
+	MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105)
+Reentrancy in SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#517-541):
+	External calls:
+	- toBurn += _penalize(jobId,v,noReveal) (contracts/v3/SuperionJobMarketplaceV3.sol#538)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	State variables written after the call(s):
+	- verifiers[v].duties -= 1 (contracts/v3/SuperionJobMarketplaceV3.sol#524)
+	MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105)
+	- verifiers[v].reserved -= penalty (contracts/v3/SuperionJobMarketplaceV3.sol#525)
+	MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#559-622):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#562)
+	- (bondLeft,nrBurn) = _processRound(jobId,0,d.bond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#570)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	State variables written after the call(s):
+	- d.bond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#573)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#559-622):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#562)
+	- (bondLeft,nrBurn) = _processRound(jobId,0,d.bond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#570)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	- (appealLeft,nrBurn) = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#577)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	State variables written after the call(s):
+	- d.appealBond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#579)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- (appealLeft,nrBurn) = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#577)
+		- totalVerifierBond -= p (contracts/v3/SuperionJobMarketplaceV3.sol#654)
+		- totalVerifierBond -= v.bond (contracts/v3/SuperionJobMarketplaceV3.sol#187)
+	MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- SuperionJobMarketplaceV3.maxJobBudget() (contracts/v3/SuperionJobMarketplaceV3.sol#125-128)
+	- MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107)
+	- (appealLeft,nrBurn) = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#577)
+		- verifierList[idx] = moved (contracts/v3/SuperionJobMarketplaceV3.sol#182)
+		- verifierList.pop() (contracts/v3/SuperionJobMarketplaceV3.sol#185)
+	MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- SuperionJobMarketplaceV3.verifierCount() (contracts/v3/SuperionJobMarketplaceV3.sol#116)
+	- MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106)
+	- (appealLeft,nrBurn) = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#577)
+		- verifiers[moved].indexPlus1 = uint32(idx + 1) (contracts/v3/SuperionJobMarketplaceV3.sol#183)
+		- verifiers[v].duties -= 1 (contracts/v3/SuperionJobMarketplaceV3.sol#524)
+		- verifiers[v].reserved -= penalty (contracts/v3/SuperionJobMarketplaceV3.sol#525)
+		- info.bond -= p (contracts/v3/SuperionJobMarketplaceV3.sol#653)
+		- v.indexPlus1 = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#186)
+	MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#559-622):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#562)
+	- (bondLeft,nrBurn) = _processRound(jobId,0,d.bond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#570)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	- (appealLeft,nrBurn) = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#577)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	- toBurn += _penalize(jobId,c0[i],d.penalty) (contracts/v3/SuperionJobMarketplaceV3.sol#589)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	State variables written after the call(s):
+	- toBurn += _penalize(jobId,c0[i],d.penalty) (contracts/v3/SuperionJobMarketplaceV3.sol#589)
+		- totalVerifierBond -= p (contracts/v3/SuperionJobMarketplaceV3.sol#654)
+		- totalVerifierBond -= v.bond (contracts/v3/SuperionJobMarketplaceV3.sol#187)
+	MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- SuperionJobMarketplaceV3.maxJobBudget() (contracts/v3/SuperionJobMarketplaceV3.sol#125-128)
+	- MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107)
+	- toBurn += _penalize(jobId,c0[i],d.penalty) (contracts/v3/SuperionJobMarketplaceV3.sol#589)
+		- verifierList[idx] = moved (contracts/v3/SuperionJobMarketplaceV3.sol#182)
+		- verifierList.pop() (contracts/v3/SuperionJobMarketplaceV3.sol#185)
+	MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- SuperionJobMarketplaceV3.verifierCount() (contracts/v3/SuperionJobMarketplaceV3.sol#116)
+	- MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106)
+	- toBurn += _penalize(jobId,c0[i],d.penalty) (contracts/v3/SuperionJobMarketplaceV3.sol#589)
+		- verifiers[moved].indexPlus1 = uint32(idx + 1) (contracts/v3/SuperionJobMarketplaceV3.sol#183)
+		- info.bond -= p (contracts/v3/SuperionJobMarketplaceV3.sol#653)
+		- v.indexPlus1 = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#186)
+	MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#559-622):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#562)
+	- (bondLeft,nrBurn) = _processRound(jobId,0,d.bond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#570)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	- (appealLeft,nrBurn) = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,nr,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#577)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	- toBurn += _penalize(jobId,c0[i],d.penalty) (contracts/v3/SuperionJobMarketplaceV3.sol#589)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	- toBurn += _slashAndReimburse(jobId,j,d,bondLeft,feesFromBond,winners,win,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#611)
+		- staking.slash(j.provider,slashAmt) (contracts/v3/SuperionJobMarketplaceV3.sol#631)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v3/SuperionJobMarketplaceV3.sol#613)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#689)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#690)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3.arbitrate(uint256,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#482-488):
+	External calls:
+	- _requestArbitration(jobId,d) (contracts/v3/SuperionJobMarketplaceV3.sol#486)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#508)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#701)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#562)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+		- staking.slash(j.provider,slashAmt) (contracts/v3/SuperionJobMarketplaceV3.sol#631)
+		- (burned,toStakers) = feeDistributor.distribute(jobId,pt,fee,t) (contracts/v3/SuperionJobMarketplaceV3.sol#675)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+		- feeDistributor.addBurnReserve(bt,tokBurn) (contracts/v3/SuperionJobMarketplaceV3.sol#619)
+	State variables written after the call(s):
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- d.phase = Phase.Done (contracts/v3/SuperionJobMarketplaceV3.sol#561)
+		- d.bond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#573)
+		- d.appealBond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#579)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#663)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#689)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#690)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#629)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#682)
+		- j.status = Status.Finalized (contracts/v3/SuperionJobMarketplaceV3.sol#664)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3.reclaimExpired(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#283-289):
+	External calls:
+	- _unlockProvider(j) (contracts/v3/SuperionJobMarketplaceV3.sol#287)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v3/SuperionJobMarketplaceV3.sol#288)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#689)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#690)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445):
+	External calls:
+	- _closeReplacement(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#442)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#701)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#562)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+		- staking.slash(j.provider,slashAmt) (contracts/v3/SuperionJobMarketplaceV3.sol#631)
+		- (burned,toStakers) = feeDistributor.distribute(jobId,pt,fee,t) (contracts/v3/SuperionJobMarketplaceV3.sol#675)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+		- feeDistributor.addBurnReserve(bt,tokBurn) (contracts/v3/SuperionJobMarketplaceV3.sol#619)
+	State variables written after the call(s):
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- d.phase = Phase.Done (contracts/v3/SuperionJobMarketplaceV3.sol#561)
+		- d.bond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#573)
+		- d.appealBond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#579)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#663)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#689)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#690)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#629)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#682)
+		- j.status = Status.Finalized (contracts/v3/SuperionJobMarketplaceV3.sol#664)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+
+Detector: uninitialized-local
+SuperionJobMarketplaceV2.resolveStale(uint256).toBurn (contracts/v2/SuperionJobMarketplaceV2.sol#457) is a local variable never initialized
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool).verifierPool (contracts/v2/SuperionJobMarketplaceV2.sol#493) is a local variable never initialized
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool).toBurn (contracts/v2/SuperionJobMarketplaceV2.sol#478) is a local variable never initialized
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool).winners (contracts/v2/SuperionJobMarketplaceV2.sol#479) is a local variable never initialized
+SuperionJobMarketplaceV2.exitVerifier().released (contracts/v2/SuperionJobMarketplaceV2.sol#205) is a local variable never initialized
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
+
+Detector: uninitialized-local
+SuperionJobMarketplaceV3._slashAndReimburse(uint256,MarketV3Base.Job,MarketV3Base.Dispute,uint256,uint256,uint256,uint8,address).toChallenger (contracts/v3/SuperionJobMarketplaceV3.sol#627) is a local variable never initialized
+SuperionJobMarketplaceV3.exitVerifier().released (contracts/v3/SuperionJobMarketplaceV3.sol#166) is a local variable never initialized
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool).tokBurn (contracts/v3/SuperionJobMarketplaceV3.sol#566) is a local variable never initialized
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool).appealLeft (contracts/v3/SuperionJobMarketplaceV3.sol#575) is a local variable never initialized
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
+
+Detector: unused-return
+CodeMissionSuites.register(uint256,bytes32,bytes32,string) (contracts/code/CodeMissionSuites.sol#56-68) ignores return value by (creator,None,None,None,status,None,None,None,None,None,None,None,None,None) = market.jobs(jobId) (contracts/code/CodeMissionSuites.sol#60)
+CodeMissionSuites.revealHidden(uint256,bytes) (contracts/code/CodeMissionSuites.sol#71-80) ignores return value by (None,None,None,None,None,None,None,None,None,None,None,resultURI,None,None) = market.jobs(jobId) (contracts/code/CodeMissionSuites.sol#75)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SafeLocalGuard.checkAfterExecution(bytes32,bool) (contracts/governance/SafeLocalGuard.sol#64-72) ignores return value by (modules,None) = s.getModulesPaginated(SENTINEL,1) (contracts/governance/SafeLocalGuard.sol#70)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+TimelockController._execute(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#410-413) ignores return value by Address.verifyCallResult(success,returndata) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#412)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SignatureChecker.isValidSignatureNow(address,bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#32-39) ignores return value by (recovered,err,None) = ECDSA.tryRecover(hash,signature) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#34)
+SignatureChecker.isValidSignatureNowCalldata(address,bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#44-55) ignores return value by (recovered,err,None) = ECDSA.tryRecoverCalldata(hash,signature) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#50)
+Time.get(Time.Delay) (node_modules/@openzeppelin/contracts/utils/types/Time.sol#93-96) ignores return value by (delay,None,None) = self.getFull() (node_modules/@openzeppelin/contracts/utils/types/Time.sol#94)
+SuperionFeeDistributor.checkIn() (contracts/fees/SuperionFeeDistributor.sol#198-208) ignores return value by (bond,None,idx,None) = IFeeMarket(market).verifiers(msg.sender) (contracts/fees/SuperionFeeDistributor.sol#201)
+SuperionFeeDistributor.verifierClaimable(address,uint256,address) (contracts/fees/SuperionFeeDistributor.sol#210-217) ignores return value by (None,None,idx,None) = IFeeMarket(market).verifiers(v) (contracts/fees/SuperionFeeDistributor.sol#214)
+SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307) ignores return value by r.swapExactInToSuper(token,amountIn,minSuperOut,address(this),deadline) (contracts/fees/SuperionFeeDistributor.sol#299)
+Governor._executeOperations(uint256,address[],uint256[],bytes[],bytes32) (node_modules/@openzeppelin/contracts/governance/Governor.sol#434-445) ignores return value by Address.verifyCallResult(success,returndata) (node_modules/@openzeppelin/contracts/governance/Governor.sol#443)
+Governor.relay(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/Governor.sol#656-659) ignores return value by Address.verifyCallResult(success,returndata) (node_modules/@openzeppelin/contracts/governance/Governor.sol#658)
+GovernorVotesQuorumFraction._updateQuorumNumerator(uint256) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#89-99) ignores return value by _quorumNumeratorHistory.push(clock(),SafeCast.toUint208(newQuorumNumerator)) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#96)
+GovernorVotesQuorumFraction._optimisticUpperLookupRecent(Checkpoints.Trace208,uint256) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#104-112) ignores return value by (None,key,value) = ckpts.latestCheckpoint() (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#110)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97) ignores return value by (state,count,size,None,None,None) = _drawEngine().status(jobId,d.round) (contracts/v3/SuperionMarketV3Seats.sol#82)
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) ignores return value by (None,None,None,None,minStake) = _termsC().drawRule(jobId,r) (contracts/v3/SuperionMarketV3Seats.sol#148)
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) ignores return value by (state,None,None,None,None,None) = _drawEngine().status(jobId,key) (contracts/v3/SuperionMarketV3Seats.sol#151)
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) ignores return value by (state,None,None,None,None,None) = _drawEngine().status(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#165)
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) ignores return value by (sel,cov,None,None) = _drawEngine().pick(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#169)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SuperionJobMarketplaceV3.maxJobBudget() (contracts/v3/SuperionJobMarketplaceV3.sol#125-128) ignores return value by (None,cap) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#126)
+SuperionJobMarketplaceV3.registerVerifier() (contracts/v3/SuperionJobMarketplaceV3.sol#140) ignores return value by (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#140)
+SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157) ignores return value by (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#148)
+SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260) ignores return value by (period,None) = terms.windows(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#256)
+SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445) ignores return value by (None,window) = terms.windows(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#436)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) ignores return value by (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: shadowing-local
+SuperionGovernor.constructor(IVotes,TimelockController,uint48,uint32,uint256,uint256,uint256).token (contracts/v2/SuperionGovernor.sol#28) shadows:
+	- GovernorVotes.token() (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotes.sol#25-27) (function)
+SuperionGovernor.constructor(IVotes,TimelockController,uint48,uint32,uint256,uint256,uint256).timelock (contracts/v2/SuperionGovernor.sol#29) shadows:
+	- GovernorTimelockControl.timelock() (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#65-67) (function)
+SuperionGovernor.constructor(IVotes,TimelockController,uint48,uint32,uint256,uint256,uint256).quorumNumerator (contracts/v2/SuperionGovernor.sol#33) shadows:
+	- GovernorVotesQuorumFraction.quorumNumerator() (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#41-43) (function)
+	- GovernorVotesQuorumFraction.quorumNumerator(uint256) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#48-50) (function)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#local-variable-shadowing
+
+Detector: missing-zero-check
+SuperionFeeDistributor.setBuyback(address,address)._keeper (contracts/fees/SuperionFeeDistributor.sol#327) lacks a zero-check on :
+		- keeper = _keeper (contracts/fees/SuperionFeeDistributor.sol#329)
+MockHookToken.setHook(address,bytes).target (contracts/test/FeesMocks.sol#32) lacks a zero-check on :
+		- hookTarget = target (contracts/test/FeesMocks.sol#32)
+MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256).tokenIn (contracts/test/FeesMocks.sol#67) lacks a zero-check on :
+		- (ok,None) = msg.sender.call(abi.encodeCall(IDistributorLike.swapAndBurn,(tokenIn,1,0,deadline))) (contracts/test/FeesMocks.sol#72)
+TestFakeMarket.constructor(address,address,address).staking_ (contracts/test/TestFakeMarket.sol#12) lacks a zero-check on :
+		- staking = staking_ (contracts/test/TestFakeMarket.sol#12)
+TestFakeMarket.constructor(address,address,address).token_ (contracts/test/TestFakeMarket.sol#12) lacks a zero-check on :
+		- superToken = token_ (contracts/test/TestFakeMarket.sol#12)
+TestFakeMarket.constructor(address,address,address).timelock_ (contracts/test/TestFakeMarket.sol#12) lacks a zero-check on :
+		- timelock = timelock_ (contracts/test/TestFakeMarket.sol#12)
+TestOperatorForwarder.exec(address,bytes).target (contracts/test/TestOperatorForwarder.sol#8) lacks a zero-check on :
+		- (ok,res) = target.call(data) (contracts/test/TestOperatorForwarder.sol#11)
+Governor.relay(address,uint256,bytes).target (node_modules/@openzeppelin/contracts/governance/Governor.sol#656) lacks a zero-check on :
+		- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/Governor.sol#657)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#missing-zero-address-validation
+
+Detector: missing-zero-check
+SuperionJobMarketplaceV3.constructor(address,address,address,address,address,address,MissionTerms.Params,FrozenVrfDraw.Config,SuperionFeeDistributor,address)._treasury (contracts/v3/SuperionJobMarketplaceV3.sol#61) lacks a zero-check on :
+		- treasury = _treasury (contracts/v3/SuperionJobMarketplaceV3.sol#76)
+SuperionJobMarketplaceV3.setTreasury(address).t (contracts/v3/SuperionJobMarketplaceV3.sol#82) lacks a zero-check on :
+		- treasury = t (contracts/v3/SuperionJobMarketplaceV3.sol#83)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#missing-zero-address-validation
+
+Detector: calls-loop
+TimelockController._execute(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#410-413) has external calls inside a loop: (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#411)
+	Calls stack containing the loop:
+		TimelockController.executeBatch(address[],uint256[],bytes[],bytes32,bytes32)
+		SuperionGovernanceTimelock._execute(address,uint256,bytes)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: calls-loop
+SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541) has external calls inside a loop: staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.resolveDispute(uint256)
+		SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool)
+SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541) has external calls inside a loop: staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.arbitrate(uint256,bool)
+		SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool)
+SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541) has external calls inside a loop: staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.resolveStale(uint256)
+TimelockController._execute(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#410-413) has external calls inside a loop: (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#411)
+	Calls stack containing the loop:
+		TimelockController.executeBatch(address[],uint256[],bytes[],bytes32,bytes32)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: calls-loop
+SuperionMarketV3Seats._stakingC() (contracts/v3/SuperionMarketV3Seats.sol#72) has external calls inside a loop: IMarketLinks(address(this)).staking() (contracts/v3/SuperionMarketV3Seats.sol#72)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+		SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256)
+SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#100-112) has external calls inside a loop: locked = _stakingC().lockedStake(v) (contracts/v3/SuperionMarketV3Seats.sol#102)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+SuperionMarketV3Seats._held(address) (contracts/v3/SuperionMarketV3Seats.sol#188) has external calls inside a loop: verifiers[v].reserved + _drawEngine().frozenHold(v) (contracts/v3/SuperionMarketV3Seats.sol#188)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+		SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256)
+SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#100-112) has external calls inside a loop: info.bond < _held(v) + d.penalty || locked < info.bond || _stakingC().balanceOf(v) < locked || cov == 0 (contracts/v3/SuperionMarketV3Seats.sol#108)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+SuperionMarketV3Seats._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#193-213) has external calls inside a loop: b < minStake || b < verifiers[v].reserved + e.frozenHold(v) + need (contracts/v3/SuperionMarketV3Seats.sol#207)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.replaceAbsent(uint256,uint256)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: calls-loop
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) has external calls inside a loop: verifiers[v].reserved + _engine().frozenHold(v) (contracts/v3/MarketV3Base.sol#185)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.challengeJob(uint256,bytes32)
+		SuperionJobMarketplaceV3._challenge(uint256,bytes32,bool)
+		SuperionJobMarketplaceV3._openDraw(uint256,MarketV3Base.Dispute)
+		MarketV3Base._eligible(uint256,address,bool,uint256,uint256)
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) has external calls inside a loop: verifiers[v].reserved + _engine().frozenHold(v) (contracts/v3/MarketV3Base.sol#185)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.challengeJobInPaymentToken(uint256,bytes32)
+		SuperionJobMarketplaceV3._challenge(uint256,bytes32,bool)
+		SuperionJobMarketplaceV3._openDraw(uint256,MarketV3Base.Dispute)
+		MarketV3Base._eligible(uint256,address,bool,uint256,uint256)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) has external calls inside a loop: staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.resolveDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+		SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) has external calls inside a loop: (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.resolveDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+		SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address)
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) has external calls inside a loop: verifiers[v].reserved + _engine().frozenHold(v) (contracts/v3/MarketV3Base.sol#185)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.appeal(uint256)
+		SuperionJobMarketplaceV3._openDraw(uint256,MarketV3Base.Dispute)
+		MarketV3Base._eligible(uint256,address,bool,uint256,uint256)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) has external calls inside a loop: staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.finalizeDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+		SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) has external calls inside a loop: (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.finalizeDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+		SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) has external calls inside a loop: staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.arbitrate(uint256,bool)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+		SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659) has external calls inside a loop: (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.arbitrate(uint256,bool)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+		SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,uint256,address)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: reentrancy-benign
+Reentrancy in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	External calls:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+	State variables written after the call(s):
+	- ++ _lock[list[i_scope_0]].count (contracts/vrf/FrozenVrfDraw.sol#98)
+	- requests[id] = Ref(jobId,round,true) (contracts/vrf/FrozenVrfDraw.sol#94)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-benign
+Reentrancy in GovernorTimelockControl._executeOperations(uint256,address[],uint256[],bytes[],bytes32) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#97-108):
+	External calls:
+	- _timelock.executeBatch{value: msg.value}(targets,values,calldatas,0,_timelockSalt(descriptionHash)) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#105)
+	State variables written after the call(s):
+	- delete _timelockIds[proposalId] (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#107)
+Reentrancy in SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541):
+	External calls:
+	- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v2/SuperionJobMarketplaceV2.sol#540)
+		- verifierList[idx] = moved (contracts/v2/SuperionJobMarketplaceV2.sol#220)
+		- verifierList.pop() (contracts/v2/SuperionJobMarketplaceV2.sol#223)
+Reentrancy in SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#487)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- j.lockedStake = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#503)
+Reentrancy in MockHookToken._update(address,address,uint256) (contracts/test/FeesMocks.sol#33-43):
+	External calls:
+	- (ok,ret) = hookTarget.call(hookData) (contracts/test/FeesMocks.sol#37)
+	State variables written after the call(s):
+	- hookCalls += 1 (contracts/test/FeesMocks.sol#40)
+	- lastHookOk = ok (contracts/test/FeesMocks.sol#38)
+	- lastHookRet = ret (contracts/test/FeesMocks.sol#39)
+Reentrancy in MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256) (contracts/test/FeesMocks.sol#67-82):
+	External calls:
+	- (ok,None) = msg.sender.call(abi.encodeCall(IDistributorLike.swapAndBurn,(tokenIn,1,0,deadline))) (contracts/test/FeesMocks.sol#72)
+	State variables written after the call(s):
+	- lastReenterOk = ok (contracts/test/FeesMocks.sol#73)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-benign
+Reentrancy in SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97):
+	External calls:
+	- (selected,coverage,cw,rw) = _drawEngine().pick(jobId,d.round) (contracts/v3/SuperionMarketV3Seats.sol#85)
+	State variables written after the call(s):
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- memberRound[jobId][v] = uint8(d.round + 1) (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- memberVote[jobId][v] = 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- rd.commitDeadline = uint64(t0 + cw) (contracts/v3/SuperionMarketV3Seats.sol#94)
+	- rd.revealDeadline = uint64(t0 + cw + rw) (contracts/v3/SuperionMarketV3Seats.sol#94)
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- seatDeadline[jobId][v] = uint64(deadline) (contracts/v3/SuperionMarketV3Seats.sol#110)
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- info.duties += 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+		- info.reserved += d.penalty (contracts/v3/SuperionMarketV3Seats.sol#109)
+Reentrancy in SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179):
+	External calls:
+	- (sel,cov,None,None) = _drawEngine().pick(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#169)
+	State variables written after the call(s):
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- memberRound[jobId][v] = uint8(d.round + 1) (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- memberVote[jobId][old] = 5 (contracts/v3/SuperionMarketV3Seats.sol#175)
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- memberVote[jobId][v] = 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- seatDeadline[jobId][v] = uint64(deadline) (contracts/v3/SuperionMarketV3Seats.sol#110)
+	- oi.duties -= 1 (contracts/v3/SuperionMarketV3Seats.sol#174)
+	- oi.reserved -= d.penalty (contracts/v3/SuperionMarketV3Seats.sol#174)
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- info.duties += 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+		- info.reserved += d.penalty (contracts/v3/SuperionMarketV3Seats.sol#109)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-benign
+Reentrancy in SuperionJobMarketplaceV3._createJob(address,uint256,uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#203-235):
+	External calls:
+	- (j.feeBps,j.burnShareBps,j.treasuryShareBps) = terms.bind(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#222)
+	State variables written after the call(s):
+	- jobPaymentToken[jobId] = paymentToken (contracts/v3/SuperionJobMarketplaceV3.sol#226)
+Reentrancy in SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#648-659):
+	External calls:
+	- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#655)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v3/SuperionJobMarketplaceV3.sol#658)
+		- verifierList[idx] = moved (contracts/v3/SuperionJobMarketplaceV3.sol#182)
+		- verifierList.pop() (contracts/v3/SuperionJobMarketplaceV3.sol#185)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-events
+Reentrancy in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	External calls:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+	Event emitted after the call(s):
+	- RequestFailed(jobId,round) (contracts/vrf/FrozenVrfDraw.sol#91)
+	- RequestFailed(jobId,round) (contracts/vrf/FrozenVrfDraw.sol#93)
+	- Requested(jobId,round,id) (contracts/vrf/FrozenVrfDraw.sol#94)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-4
+
+Detector: reentrancy-events
+Reentrancy in TimelockController.execute(address,uint256,bytes,bytes32,bytes32) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#356-369):
+	External calls:
+	- _execute(target,value,payload) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#366)
+		- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#411)
+	Event emitted after the call(s):
+	- CallExecuted(id,0,target,value,payload) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#367)
+Reentrancy in TimelockController.executeBatch(address[],uint256[],bytes[],bytes32,bytes32) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#383-405):
+	External calls:
+	- _execute(target,value,payload) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#401)
+		- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#411)
+	Event emitted after the call(s):
+	- CallExecuted(id,i,target,value,payload) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#402)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-4
+
+Detector: reentrancy-events
+Reentrancy in Governor.execute(address[],uint256[],bytes[],bytes32) (node_modules/@openzeppelin/contracts/governance/Governor.sol#390-425):
+	External calls:
+	- _executeOperations(proposalId,targets,values,calldatas,descriptionHash) (node_modules/@openzeppelin/contracts/governance/Governor.sol#415)
+		- (success,returndata) = targets[i].call{value: values[i]}(calldatas[i]) (node_modules/@openzeppelin/contracts/governance/Governor.sol#442)
+	Event emitted after the call(s):
+	- ProposalExecuted(proposalId) (node_modules/@openzeppelin/contracts/governance/Governor.sol#422)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-4
+
+Detector: return-bomb
+LocalVrfCoordinatorMock._send(uint256,address,uint256[]) (contracts/test/LocalVrfCoordinatorMock.sol#25-28) tries to limit the gas of an external call that controls implicit decoding
+	(ok,None) = to.call{gas: g}(abi.encodeCall(ILocalCallback.rawFulfillRandomWords,(id,words))) (contracts/test/LocalVrfCoordinatorMock.sol#27)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#return-bomb
+
+Detector: return-bomb
+FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99) tries to limit the gas of an external call that controls implicit decoding
+	(ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#return-bomb
+
+Detector: timestamp
+CodeMissionSuites.isCodeMission(uint256) (contracts/code/CodeMissionSuites.sol#87) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _suites[jobId].registeredAt != 0 (contracts/code/CodeMissionSuites.sol#87)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+TimelockController.getOperationState(bytes32) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#205-216) uses timestamp for comparisons
+	Dangerous comparisons:
+	- timestamp == 0 (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#207)
+	- timestamp == DONE_TIMESTAMP (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#209)
+	- timestamp > block.timestamp (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#211)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+Votes.delegateBySig(address,uint256,uint256,uint8,bytes32,bytes32) (node_modules/@openzeppelin/contracts/governance/utils/Votes.sol#144-163) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > expiry (node_modules/@openzeppelin/contracts/governance/utils/Votes.sol#152)
+Time._getFullAt(Time.Delay,uint48) (node_modules/@openzeppelin/contracts/utils/types/Time.sol#74-80) uses timestamp for comparisons
+	Dangerous comparisons:
+	- effect <= timepoint (node_modules/@openzeppelin/contracts/utils/types/Time.sol#79)
+SuperionFeeDistributor._advance() (contracts/fees/SuperionFeeDistributor.sol#128-137) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= currentEnd (contracts/fees/SuperionFeeDistributor.sol#130)
+SuperionFeeDistributor.stakerClaimable(address,uint256,address) (contracts/fees/SuperionFeeDistributor.sol#227-236) uses timestamp for comparisons
+	Dangerous comparisons:
+	- total == 0 (contracts/fees/SuperionFeeDistributor.sol#232)
+	- a < b (contracts/fees/SuperionFeeDistributor.sol#235)
+SuperionFeeDistributor.claim(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#239-249) uses timestamp for comparisons
+	Dangerous comparisons:
+	- amount == 0 (contracts/fees/SuperionFeeDistributor.sol#243)
+SuperionFeeDistributor.rollover(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#253-266) uses timestamp for comparisons
+	Dangerous comparisons:
+	- noWeight = staking.getPastTotalSupply(tS) == 0 (contracts/fees/SuperionFeeDistributor.sol#260)
+	- ! noWeight && cur <= e + claimWindow (contracts/fees/SuperionFeeDistributor.sol#261)
+SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > deadline (contracts/fees/SuperionFeeDistributor.sol#291)
+	- burned < minSuperOut || burned == 0 (contracts/fees/SuperionFeeDistributor.sol#304)
+SuperionFeeDistributor._burnSuper(uint256) (contracts/fees/SuperionFeeDistributor.sol#309-314) uses timestamp for comparisons
+	Dangerous comparisons:
+	- amount > 0 (contracts/fees/SuperionFeeDistributor.sol#310)
+MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256) (contracts/test/FeesMocks.sol#67-82) uses timestamp for comparisons
+	Dangerous comparisons:
+	- require(bool,string)(block.timestamp <= deadline,deadline) (contracts/test/FeesMocks.sol#70)
+SuperionStakingV2Before.completeUnstake() (contracts/test/SuperionStakingV2Before.sol#112-121) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < u.start + UNBONDING_PERIOD (contracts/test/SuperionStakingV2Before.sol#116)
+SuperionStakingV2Before.earned(address) (contracts/test/SuperionStakingV2Before.sol#123-131) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[account] (contracts/test/SuperionStakingV2Before.sol#126)
+SuperionStakingV2Before.claimRewards() (contracts/test/SuperionStakingV2Before.sol#157-167) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[msg.sender] (contracts/test/SuperionStakingV2Before.sol#159)
+SuperionStakingV2Before._updateReward(address) (contracts/test/SuperionStakingV2Before.sol#169-178) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[account] (contracts/test/SuperionStakingV2Before.sol#171)
+SuperionJobMarketplaceV2.assignJob(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#244-253) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Open || block.timestamp >= j.deadline (contracts/v2/SuperionJobMarketplaceV2.sol#246)
+SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp > j.deadline (contracts/v2/SuperionJobMarketplaceV2.sol#258)
+SuperionJobMarketplaceV2.finalizeJob(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#266-271) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= j.challengeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#269)
+SuperionJobMarketplaceV2.reclaimExpired(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#284-290) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp <= j.deadline (contracts/v2/SuperionJobMarketplaceV2.sol#287)
+SuperionJobMarketplaceV2.challengeJob(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#296-321) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > j.challengeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#299)
+SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < d.seedRevealEarliest (contracts/v2/SuperionJobMarketplaceV2.sol#329)
+	- block.timestamp > d.seedRevealDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#330)
+SuperionJobMarketplaceV2.expireUnrevealedChallenge(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#360-371) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= d.seedRevealDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#364)
+SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > d.voteCommitDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#381)
+SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= d.voteCommitDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#393)
+	- block.timestamp > j.disputeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#394)
+SuperionJobMarketplaceV2.resolveDispute(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#418-427) uses timestamp for comparisons
+	Dangerous comparisons:
+	- ! allRevealed && block.timestamp <= j.disputeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#423)
+SuperionJobMarketplaceV2.arbitrate(uint256,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#429-444) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= d.seedRevealDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#435)
+	- block.timestamp > uint256(d.seedRevealDeadline) + params.arbitrationWindow (contracts/v2/SuperionJobMarketplaceV2.sol#436)
+	- block.timestamp <= j.disputeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#438)
+	- block.timestamp > uint256(j.disputeDeadline) + params.arbitrationWindow (contracts/v2/SuperionJobMarketplaceV2.sol#439)
+SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= base + params.arbitrationWindow (contracts/v2/SuperionJobMarketplaceV2.sol#451)
+SuperionStakingV2.completeUnstake() (contracts/v2/SuperionStakingV2.sol#127-136) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < u.start + UNBONDING_PERIOD (contracts/v2/SuperionStakingV2.sol#131)
+SuperionStakingV2.earned(address) (contracts/v2/SuperionStakingV2.sol#138-145) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[account] (contracts/v2/SuperionStakingV2.sol#141)
+SuperionStakingV2.claimRewards() (contracts/v2/SuperionStakingV2.sol#192-202) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[msg.sender] (contracts/v2/SuperionStakingV2.sol#194)
+SuperionStakingV2._updateReward(address) (contracts/v2/SuperionStakingV2.sol#204-221) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[account] (contracts/v2/SuperionStakingV2.sol#206)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() > _protectedDeadline[jobId] (contracts/v3/SuperionMarketV3Seats.sol#81)
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) uses timestamp for comparisons
+	Dangerous comparisons:
+	- t <= seatDeadline[jobId][v] (contracts/v3/SuperionMarketV3Seats.sol#130)
+	- t > rd.commitDeadline (contracts/v3/SuperionMarketV3Seats.sol#132)
+	- p.fillBy != 0 && t <= p.fillBy (contracts/v3/SuperionMarketV3Seats.sol#134)
+	- cd > rd.commitDeadline (contracts/v3/SuperionMarketV3Seats.sol#142)
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) uses timestamp for comparisons
+	Dangerous comparisons:
+	- t > p.fillBy (contracts/v3/SuperionMarketV3Seats.sol#164)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+SuperionJobMarketplaceV3.effectiveProtectedDeadline(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#110-113) uses timestamp for comparisons
+	Dangerous comparisons:
+	- deadline == 0 (contracts/v3/SuperionJobMarketplaceV3.sol#112)
+SuperionJobMarketplaceV3.assignJob(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#237-247) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Open || block.timestamp >= j.deadline (contracts/v3/SuperionJobMarketplaceV3.sol#239)
+SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp > j.deadline (contracts/v3/SuperionJobMarketplaceV3.sol#252)
+SuperionJobMarketplaceV3.finalizeJob(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#265-270) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#268)
+SuperionJobMarketplaceV3.reclaimExpired(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#283-289) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp <= j.deadline (contracts/v3/SuperionJobMarketplaceV3.sol#286)
+SuperionJobMarketplaceV3._challenge(uint256,bytes32,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#304-336) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() > _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#308)
+SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354) uses timestamp for comparisons
+	Dangerous comparisons:
+	- jobs[jobId].status != Status.Disputed (contracts/v3/SuperionJobMarketplaceV3.sol#351)
+	- d.phase == Phase.Voting && p.key == round && _activeTimestamp() <= p.fillBy (contracts/v3/SuperionJobMarketplaceV3.sol#352)
+	- d.phase == Phase.Draw && d.round == round && _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#353)
+SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389) uses timestamp for comparisons
+	Dangerous comparisons:
+	- jobs[jobId].status != Status.Disputed || d.phase != Phase.Voting (contracts/v3/SuperionJobMarketplaceV3.sol#381)
+	- _activeTimestamp() > rounds[jobId][d.round].commitDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#382)
+	- _activeTimestamp() > seatDeadline[jobId][msg.sender] (contracts/v3/SuperionJobMarketplaceV3.sol#384)
+SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408) uses timestamp for comparisons
+	Dangerous comparisons:
+	- jobs[jobId].status != Status.Disputed || d.phase != Phase.Voting (contracts/v3/SuperionJobMarketplaceV3.sol#393)
+	- t <= rd.commitDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#396)
+	- t > rd.revealDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#397)
+SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445) uses timestamp for comparisons
+	Dangerous comparisons:
+	- ! allRevealed && _activeTimestamp() <= rd.revealDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#430)
+SuperionJobMarketplaceV3.appeal(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#448-465) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() > _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#452)
+SuperionJobMarketplaceV3.finalizeDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#470-476) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#474)
+SuperionJobMarketplaceV3._requestArbitration(uint256,MarketV3Base.Dispute) (contracts/v3/SuperionJobMarketplaceV3.sol#498-511) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#500)
+	- _activeTimestamp() <= rounds[jobId][d.round].revealDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#503)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: assembly
+LocalVrfCoordinatorMock.requestRandomWords(VRFV2PlusClient.RandomWordsRequest) (contracts/test/LocalVrfCoordinatorMock.sol#17-22) uses assembly
+	- INLINE ASM (contracts/test/LocalVrfCoordinatorMock.sol#18)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+FrozenVrfDraw._select(uint256,uint256,FrozenVrfDraw.Draw) (contracts/vrf/FrozenVrfDraw.sol#110-141) uses assembly
+	- INLINE ASM (contracts/vrf/FrozenVrfDraw.sol#122-128)
+	- INLINE ASM (contracts/vrf/FrozenVrfDraw.sol#130-136)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+SafeLocalGuard.checkTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes,address) (contracts/governance/SafeLocalGuard.sol#43-62) uses assembly
+	- INLINE ASM (contracts/governance/SafeLocalGuard.sol#51)
+SafeLocalGuard._word(bytes,uint256) (contracts/governance/SafeLocalGuard.sol#74-78) uses assembly
+	- INLINE ASM (contracts/governance/SafeLocalGuard.sol#77)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+LowLevelCall.callNoReturn(address,uint256,bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#19-23) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#20-22)
+LowLevelCall.callReturn64Bytes(address,uint256,bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#38-48) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#43-47)
+LowLevelCall.staticcallNoReturn(address,bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#51-55) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#52-54)
+LowLevelCall.staticcallReturn64Bytes(address,bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#62-71) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#66-70)
+LowLevelCall.delegatecallNoReturn(address,bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#74-78) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#75-77)
+LowLevelCall.delegatecallReturn64Bytes(address,bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#85-94) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#89-93)
+LowLevelCall.returnDataSize() (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#97-101) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#98-100)
+LowLevelCall.returnData() (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#104-111) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#105-110)
+LowLevelCall.bubbleRevert() (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#114-120) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#115-119)
+LowLevelCall.bubbleRevert(bytes) (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#122-126) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#123-125)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+Governor._unsafeReadBytesOffset(bytes,uint256) (node_modules/@openzeppelin/contracts/governance/Governor.sol#813-818) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/governance/Governor.sol#815-817)
+SafeERC20._safeTransfer(IERC20,address,uint256,bool) (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#176-200) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#179-199)
+SafeERC20._safeTransferFrom(IERC20,address,address,uint256,bool) (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#212-244) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#221-243)
+SafeERC20._safeApprove(IERC20,address,uint256,bool) (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#255-279) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#258-278)
+Bytes.slice(bytes,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#86-98) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Bytes.sol#93-95)
+Bytes.splice(bytes,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#117-129) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Bytes.sol#123-126)
+Bytes.replace(bytes,uint256,bytes,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#154-172) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Bytes.sol#167-169)
+Bytes.concat(bytes[]) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#183-203) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Bytes.sol#194-196)
+Bytes.toNibbles(bytes) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#210-245) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Bytes.sol#211-244)
+Bytes._unsafeReadBytesOffset(bytes,uint256) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#326-331) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Bytes.sol#328-330)
+Panic.panic(uint256) (node_modules/@openzeppelin/contracts/utils/Panic.sol#50-56) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Panic.sol#51-55)
+ShortStrings.toString(ShortString) (node_modules/@openzeppelin/contracts/utils/ShortStrings.sol#63-72) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/ShortStrings.sol#67-70)
+StorageSlot.getAddressSlot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#66-70) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#67-69)
+StorageSlot.getBooleanSlot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#75-79) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#76-78)
+StorageSlot.getBytes32Slot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#84-88) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#85-87)
+StorageSlot.getUint256Slot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#93-97) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#94-96)
+StorageSlot.getInt256Slot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#102-106) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#103-105)
+StorageSlot.getStringSlot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#111-115) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#112-114)
+StorageSlot.getStringSlot(string) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#120-124) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#121-123)
+StorageSlot.getBytesSlot(bytes32) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#129-133) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#130-132)
+StorageSlot.getBytesSlot(bytes) (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#138-142) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#139-141)
+Strings.toString(uint256) (node_modules/@openzeppelin/contracts/utils/Strings.sol#42-60) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#47-49)
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#52-54)
+Strings.toChecksumHexString(address) (node_modules/@openzeppelin/contracts/utils/Strings.sol#108-126) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#113-115)
+Strings.escapeJSON(string) (node_modules/@openzeppelin/contracts/utils/Strings.sol#461-505) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#468-470)
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#499-502)
+Strings._unsafeReadBytesOffset(bytes,uint256) (node_modules/@openzeppelin/contracts/utils/Strings.sol#513-518) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#515-517)
+Strings._unsafeWriteBytesOffset(bytes,uint256,bytes1) (node_modules/@openzeppelin/contracts/utils/Strings.sol#526-531) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/Strings.sol#528-530)
+ECDSA.tryRecover(bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#61-80) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#71-75)
+ECDSA.tryRecoverCalldata(bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#85-104) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#95-99)
+ECDSA.parse(bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#217-240) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#218-239)
+ECDSA.parseCalldata(bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#245-268) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#246-267)
+MessageHashUtils.toEthSignedMessageHash(bytes32) (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#32-38) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#33-37)
+MessageHashUtils.toDataWithIntendedValidatorHash(address,bytes32) (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#71-81) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#75-80)
+MessageHashUtils.toTypedDataHash(bytes32,bytes32) (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#92-100) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#93-99)
+MessageHashUtils.toDomainSeparator(bytes1,bytes32,bytes32,uint256,address,bytes32) (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#137-179) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#147-178)
+MessageHashUtils.toDomainTypeHash(bytes1) (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#182-227) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#185-226)
+SignatureChecker.isValidERC1271SignatureNow(address,bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#64-88) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#72-87)
+SignatureChecker.isValidERC1271SignatureNowCalldata(address,bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#90-115) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#98-114)
+Math.add512(uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#25-30) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#26-29)
+Math.mul512(uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#37-46) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#41-45)
+Math.tryMul(uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#73-84) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#76-80)
+Math.tryDiv(uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#89-97) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#92-95)
+Math.tryMod(uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#102-110) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#105-108)
+Math.mulDiv(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#206-277) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#229-236)
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#242-251)
+Math.tryModExp(uint256,uint256,uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#411-435) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#413-434)
+Math.tryModExp(bytes,bytes,bytes) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#451-473) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#463-472)
+Math._zeroBytes(bytes) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#478-490) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#482-484)
+Math.log2(uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#619-658) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/Math.sol#655-657)
+SafeCast.toUint(bool) (node_modules/@openzeppelin/contracts/utils/math/SafeCast.sol#1157-1161) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/math/SafeCast.sol#1158-1160)
+Checkpoints._unsafeAccess(Checkpoints.Checkpoint256[],uint256) (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#215-223) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#219-222)
+Checkpoints._unsafeAccess(Checkpoints.Checkpoint224[],uint256) (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#418-426) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#422-425)
+Checkpoints._unsafeAccess(Checkpoints.Checkpoint208[],uint256) (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#621-629) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#625-628)
+Checkpoints._unsafeAccess(Checkpoints.Checkpoint160[],uint256) (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#824-832) uses assembly
+	- INLINE ASM (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#828-831)
+TestOperatorForwarder.exec(address,bytes) (contracts/test/TestOperatorForwarder.sol#8-13) uses assembly
+	- INLINE ASM (contracts/test/TestOperatorForwarder.sol#12)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+SuperionJobMarketplaceV3._delegateSeats() (contracts/v3/SuperionJobMarketplaceV3.sol#361-371) uses assembly
+	- INLINE ASM (contracts/v3/SuperionJobMarketplaceV3.sol#363-370)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: pragma
+5 different versions of Solidity are used:
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/ERC20.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+	- Version constraint >=0.8.4 is used by:
+		->=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+		->=0.8.4 (node_modules/@openzeppelin/contracts/interfaces/draft-IERC6093.sol#4)
+	- Version constraint >=0.4.16 is used by:
+		->=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+	- Version constraint >=0.6.2 is used by:
+		->=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol#4)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/SuperionToken.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+2 different versions of Solidity are used:
+	- Version constraint ^0.8.4 is used by:
+		-^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/test/LocalVrfCoordinatorMock.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+3 different versions of Solidity are used:
+	- Version constraint ^0.8.0 is used by:
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFCoordinatorV2Plus.sol#2)
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFSubscriptionV2Plus.sol#2)
+	- Version constraint ^0.8.4 is used by:
+		-^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/vrf/FrozenVrfDraw.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+6 different versions of Solidity are used:
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Address.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Errors.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+	- Version constraint >=0.8.4 is used by:
+		->=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+	- Version constraint >=0.6.2 is used by:
+		->=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol#4)
+	- Version constraint >=0.5.0 is used by:
+		->=0.5.0 (node_modules/@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol#4)
+	- Version constraint >=0.4.16 is used by:
+		->=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/governance/SuperionGovernanceTimelock.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+9 different versions of Solidity are used:
+	- Version constraint ^0.8.0 is used by:
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFCoordinatorV2Plus.sol#2)
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFSubscriptionV2Plus.sol#2)
+	- Version constraint ^0.8.4 is used by:
+		-^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/ERC20.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Address.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Errors.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Nonces.sol#3)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Panic.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/ShortStrings.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/math/Math.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/math/SafeCast.sol#5)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/math/SignedMath.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#5)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/structs/DoubleEndedQueue.sol#3)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/types/Time.sol#4)
+	- Version constraint >=0.8.4 is used by:
+		->=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+		->=0.8.4 (node_modules/@openzeppelin/contracts/governance/IGovernor.sol#4)
+		->=0.8.4 (node_modules/@openzeppelin/contracts/governance/utils/IVotes.sol#4)
+		->=0.8.4 (node_modules/@openzeppelin/contracts/interfaces/IERC5805.sol#4)
+		->=0.8.4 (node_modules/@openzeppelin/contracts/interfaces/draft-IERC6093.sol#4)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/Governor.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/extensions/GovernorCountingSimple.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/extensions/GovernorSettings.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotes.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/governance/utils/Votes.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/utils/Bytes.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/utils/Strings.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/utils/cryptography/EIP712.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol#4)
+		-^0.8.24 (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#4)
+		-^0.8.24 (contracts/fees/SuperionFeeDistributor.sol#2)
+		-^0.8.24 (contracts/terms/MissionTerms.sol#2)
+		-^0.8.24 (contracts/test/FeesMocks.sol#2)
+		-^0.8.24 (contracts/test/MockUSDC.sol#2)
+		-^0.8.24 (contracts/test/SuperionStakingV2Before.sol#2)
+		-^0.8.24 (contracts/test/TestFakeMarket.sol#2)
+		-^0.8.24 (contracts/test/TestOperatorForwarder.sol#2)
+		-^0.8.24 (contracts/v2/ISuperToken.sol#2)
+		-^0.8.24 (contracts/v2/SuperionGovernor.sol#2)
+		-^0.8.24 (contracts/v2/SuperionJobMarketplaceV2.sol#2)
+		-^0.8.24 (contracts/v2/SuperionStakingV2.sol#2)
+		-^0.8.24 (contracts/v2/SuperionTimelock.sol#2)
+		-^0.8.24 (contracts/v3/MarketV3Base.sol#2)
+		-^0.8.24 (contracts/vrf/FrozenVrfDraw.sol#2)
+	- Version constraint >=0.5.0 is used by:
+		->=0.5.0 (node_modules/@openzeppelin/contracts/interfaces/IERC1271.sol#4)
+		->=0.5.0 (node_modules/@openzeppelin/contracts/interfaces/IERC7913.sol#4)
+		->=0.5.0 (node_modules/@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol#4)
+	- Version constraint >=0.6.2 is used by:
+		->=0.6.2 (node_modules/@openzeppelin/contracts/interfaces/IERC1363.sol#4)
+		->=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol#4)
+		->=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol#4)
+	- Version constraint >=0.4.16 is used by:
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC165.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC5267.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC6372.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+	- Version constraint 0.8.24 is used by:
+		-0.8.24 (contracts/deploy/SafeGuardSetupHelper.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+6 different versions of Solidity are used:
+	- Version constraint ^0.8.0 is used by:
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFCoordinatorV2Plus.sol#2)
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFSubscriptionV2Plus.sol#2)
+	- Version constraint ^0.8.4 is used by:
+		-^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+	- Version constraint >=0.8.4 is used by:
+		->=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+	- Version constraint >=0.4.16 is used by:
+		->=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/terms/MissionTerms.sol#2)
+		-^0.8.24 (contracts/v3/MarketV3Base.sol#2)
+		-^0.8.24 (contracts/v3/SuperionMarketV3Seats.sol#2)
+		-^0.8.24 (contracts/vrf/FrozenVrfDraw.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+7 different versions of Solidity are used:
+	- Version constraint ^0.8.0 is used by:
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFCoordinatorV2Plus.sol#2)
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFSubscriptionV2Plus.sol#2)
+	- Version constraint ^0.8.4 is used by:
+		-^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+	- Version constraint >=0.8.4 is used by:
+		->=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+	- Version constraint >=0.6.2 is used by:
+		->=0.6.2 (node_modules/@openzeppelin/contracts/interfaces/IERC1363.sol#4)
+	- Version constraint >=0.4.16 is used by:
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC165.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/fees/SuperionFeeDistributor.sol#2)
+		-^0.8.24 (contracts/terms/MissionTerms.sol#2)
+		-^0.8.24 (contracts/v2/ISuperToken.sol#2)
+		-^0.8.24 (contracts/v3/MarketV3Base.sol#2)
+		-^0.8.24 (contracts/vrf/FrozenVrfDraw.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: pragma
+7 different versions of Solidity are used:
+	- Version constraint ^0.8.0 is used by:
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFCoordinatorV2Plus.sol#2)
+		-^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFSubscriptionV2Plus.sol#2)
+	- Version constraint ^0.8.4 is used by:
+		-^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+	- Version constraint >=0.8.4 is used by:
+		->=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+	- Version constraint >=0.6.2 is used by:
+		->=0.6.2 (node_modules/@openzeppelin/contracts/interfaces/IERC1363.sol#4)
+	- Version constraint >=0.4.16 is used by:
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC165.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+		->=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+	- Version constraint ^0.8.24 is used by:
+		-^0.8.24 (contracts/fees/SuperionFeeDistributor.sol#2)
+		-^0.8.24 (contracts/terms/MissionTerms.sol#2)
+		-^0.8.24 (contracts/v2/ISuperToken.sol#2)
+		-^0.8.24 (contracts/v3/MarketV3Base.sol#2)
+		-^0.8.24 (contracts/v3/SuperionJobMarketplaceV3.sol#2)
+		-^0.8.24 (contracts/vrf/FrozenVrfDraw.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+
+Detector: costly-loop
+SuperionJobMarketplaceV2._removeFromList(address) (contracts/v2/SuperionJobMarketplaceV2.sol#214-225) has costly operations inside a loop:
+	- verifierList.pop() (contracts/v2/SuperionJobMarketplaceV2.sol#223)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.resolveStale(uint256)
+		SuperionJobMarketplaceV2._penalize(uint256,address,uint256)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#costly-operations-inside-a-loop
+
+Detector: cyclomatic-complexity
+SuperionGovernanceTimelock.updateMarket(address) (contracts/governance/SuperionGovernanceTimelock.sol#88-101) has a high cyclomatic complexity (12).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+MissionTerms._push(MissionTerms.Params) (contracts/terms/MissionTerms.sol#160-199) has a high cyclomatic complexity (34).
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520) has a high cyclomatic complexity (12).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+MissionTerms._push(MissionTerms.Params) (contracts/terms/MissionTerms.sol#174-212) has a high cyclomatic complexity (35).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) has a high cyclomatic complexity (12).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#559-622) has a high cyclomatic complexity (16).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: dead-code
+MarketV3Base._activeTimestamp() (contracts/v3/MarketV3Base.sol#180-183) is never used and should be removed
+MarketV3Base._closeReplacement(uint256) (contracts/v3/MarketV3Base.sol#188-191) is never used and should be removed
+MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213) is never used and should be removed
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) is never used and should be removed
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dead-code
+
+Detector: dead-code
+SuperionJobMarketplaceV3._terms() (contracts/v3/SuperionJobMarketplaceV3.sol#374) is never used and should be removed
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dead-code
+
+Detector: solc-version
+Version constraint ^0.8.20 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- VerbatimInvalidDeduplication
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess.
+It is used by:
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/ERC20.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+Version constraint >=0.8.4 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- DataLocationChangeInInternalOverride
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- SignedImmutables.
+It is used by:
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/interfaces/draft-IERC6093.sol#4)
+Version constraint >=0.4.16 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- DirtyBytesArrayToStorage
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow
+	- privateCanBeOverridden
+	- SignedArrayStorageCopy
+	- ABIEncoderV2StorageArrayWithMultiSlotElement
+	- DynamicConstructorArgumentsClippedABIV2
+	- UninitializedFunctionPointerInConstructor_0.4.x
+	- IncorrectEventSignatureInLibraries_0.4.x
+	- ExpExponentCleanup
+	- NestedArrayFunctionCallDecoder
+	- ZeroFunctionSelector.
+It is used by:
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+Version constraint >=0.6.2 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- MissingEscapingInFormatting
+	- ArraySliceDynamicallyEncodedBaseType
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow.
+It is used by:
+	- >=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol#4)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: solc-version
+Version constraint ^0.8.4 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- DataLocationChangeInInternalOverride
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- SignedImmutables.
+It is used by:
+	- ^0.8.4 (.chainlink-deps/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: solc-version
+Version constraint ^0.8.0 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- DataLocationChangeInInternalOverride
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- SignedImmutables
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching.
+It is used by:
+	- ^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFCoordinatorV2Plus.sol#2)
+	- ^0.8.0 (.chainlink-deps/src/v0.8/vrf/dev/interfaces/IVRFSubscriptionV2Plus.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: solc-version
+Version constraint ^0.8.20 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- VerbatimInvalidDeduplication
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess.
+It is used by:
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Address.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Errors.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+Version constraint >=0.8.4 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- DataLocationChangeInInternalOverride
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- SignedImmutables.
+It is used by:
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+Version constraint >=0.6.2 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- MissingEscapingInFormatting
+	- ArraySliceDynamicallyEncodedBaseType
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow.
+It is used by:
+	- >=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol#4)
+Version constraint >=0.5.0 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- DirtyBytesArrayToStorage
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow
+	- privateCanBeOverridden
+	- SignedArrayStorageCopy
+	- ABIEncoderV2StorageArrayWithMultiSlotElement
+	- DynamicConstructorArgumentsClippedABIV2
+	- UninitializedFunctionPointerInConstructor
+	- IncorrectEventSignatureInLibraries
+	- ABIEncoderV2PackedStorage.
+It is used by:
+	- >=0.5.0 (node_modules/@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol#4)
+Version constraint >=0.4.16 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- DirtyBytesArrayToStorage
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow
+	- privateCanBeOverridden
+	- SignedArrayStorageCopy
+	- ABIEncoderV2StorageArrayWithMultiSlotElement
+	- DynamicConstructorArgumentsClippedABIV2
+	- UninitializedFunctionPointerInConstructor_0.4.x
+	- IncorrectEventSignatureInLibraries_0.4.x
+	- ExpExponentCleanup
+	- NestedArrayFunctionCallDecoder
+	- ZeroFunctionSelector.
+It is used by:
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: solc-version
+Version constraint ^0.8.20 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- VerbatimInvalidDeduplication
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess.
+It is used by:
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/ERC20.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Address.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Errors.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/LowLevelCall.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Nonces.sol#3)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Panic.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/ShortStrings.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/math/Math.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/math/SafeCast.sol#5)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/math/SignedMath.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/structs/Checkpoints.sol#5)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/structs/DoubleEndedQueue.sol#3)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/types/Time.sol#4)
+Version constraint >=0.8.4 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- DataLocationChangeInInternalOverride
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- SignedImmutables.
+It is used by:
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/access/IAccessControl.sol#4)
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/governance/IGovernor.sol#4)
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/governance/utils/IVotes.sol#4)
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/interfaces/IERC5805.sol#4)
+	- >=0.8.4 (node_modules/@openzeppelin/contracts/interfaces/draft-IERC6093.sol#4)
+Version constraint >=0.5.0 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- DirtyBytesArrayToStorage
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow
+	- privateCanBeOverridden
+	- SignedArrayStorageCopy
+	- ABIEncoderV2StorageArrayWithMultiSlotElement
+	- DynamicConstructorArgumentsClippedABIV2
+	- UninitializedFunctionPointerInConstructor
+	- IncorrectEventSignatureInLibraries
+	- ABIEncoderV2PackedStorage.
+It is used by:
+	- >=0.5.0 (node_modules/@openzeppelin/contracts/interfaces/IERC1271.sol#4)
+	- >=0.5.0 (node_modules/@openzeppelin/contracts/interfaces/IERC7913.sol#4)
+	- >=0.5.0 (node_modules/@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol#4)
+Version constraint >=0.6.2 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- MissingEscapingInFormatting
+	- ArraySliceDynamicallyEncodedBaseType
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow.
+It is used by:
+	- >=0.6.2 (node_modules/@openzeppelin/contracts/interfaces/IERC1363.sol#4)
+	- >=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol#4)
+	- >=0.6.2 (node_modules/@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol#4)
+Version constraint >=0.4.16 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- DirtyBytesArrayToStorage
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow
+	- privateCanBeOverridden
+	- SignedArrayStorageCopy
+	- ABIEncoderV2StorageArrayWithMultiSlotElement
+	- DynamicConstructorArgumentsClippedABIV2
+	- UninitializedFunctionPointerInConstructor_0.4.x
+	- IncorrectEventSignatureInLibraries_0.4.x
+	- ExpExponentCleanup
+	- NestedArrayFunctionCallDecoder
+	- ZeroFunctionSelector.
+It is used by:
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC165.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC20.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC5267.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC6372.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: solc-version
+Version constraint ^0.8.20 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- VerbatimInvalidDeduplication
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess.
+It is used by:
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: solc-version
+Version constraint ^0.8.20 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- VerbatimInvalidDeduplication
+	- FullInlinerNonExpressionSplitArgumentEvaluationOrder
+	- MissingSideEffectsOnSelectorAccess.
+It is used by:
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/access/AccessControl.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Context.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/Pausable.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+	- ^0.8.20 (node_modules/@openzeppelin/contracts/utils/introspection/ERC165.sol#4)
+Version constraint >=0.6.2 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- MissingSideEffectsOnSelectorAccess
+	- AbiReencodingHeadOverflowWithStaticArrayCleanup
+	- DirtyBytesArrayToStorage
+	- NestedCalldataArrayAbiReencodingSizeValidation
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- MissingEscapingInFormatting
+	- ArraySliceDynamicallyEncodedBaseType
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow.
+It is used by:
+	- >=0.6.2 (node_modules/@openzeppelin/contracts/interfaces/IERC1363.sol#4)
+Version constraint >=0.4.16 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)
+	- DirtyBytesArrayToStorage
+	- ABIDecodeTwoDimensionalArrayMemory
+	- KeccakCaching
+	- EmptyByteArrayCopy
+	- DynamicArrayCleanup
+	- ImplicitConstructorCallvalueCheck
+	- TupleAssignmentMultiStackSlotComponents
+	- MemoryArrayCreationOverflow
+	- privateCanBeOverridden
+	- SignedArrayStorageCopy
+	- ABIEncoderV2StorageArrayWithMultiSlotElement
+	- DynamicConstructorArgumentsClippedABIV2
+	- UninitializedFunctionPointerInConstructor_0.4.x
+	- IncorrectEventSignatureInLibraries_0.4.x
+	- ExpExponentCleanup
+	- NestedArrayFunctionCallDecoder
+	- ZeroFunctionSelector.
+It is used by:
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC165.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/interfaces/IERC20.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/token/ERC20/IERC20.sol#4)
+	- >=0.4.16 (node_modules/@openzeppelin/contracts/utils/introspection/IERC165.sol#4)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#incorrect-versions-of-solidity
+
+Detector: low-level-calls
+Low level call in LocalVrfCoordinatorMock._send(uint256,address,uint256[]) (contracts/test/LocalVrfCoordinatorMock.sol#25-28):
+	- (ok,None) = to.call{gas: g}(abi.encodeCall(ILocalCallback.rawFulfillRandomWords,(id,words))) (contracts/test/LocalVrfCoordinatorMock.sol#27)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+
+Detector: low-level-calls
+Low level call in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+
+Detector: low-level-calls
+Low level call in TimelockController._execute(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#410-413):
+	- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/TimelockController.sol#411)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+
+Detector: low-level-calls
+Low level call in Governor._executeOperations(uint256,address[],uint256[],bytes[],bytes32) (node_modules/@openzeppelin/contracts/governance/Governor.sol#434-445):
+	- (success,returndata) = targets[i].call{value: values[i]}(calldatas[i]) (node_modules/@openzeppelin/contracts/governance/Governor.sol#442)
+Low level call in Governor.relay(address,uint256,bytes) (node_modules/@openzeppelin/contracts/governance/Governor.sol#656-659):
+	- (success,returndata) = target.call{value: value}(data) (node_modules/@openzeppelin/contracts/governance/Governor.sol#657)
+Low level call in SignatureChecker.isValidSignatureNow(bytes,bytes32,bytes) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#132-149):
+	- (success,result) = address(bytes20(signer)).staticcall(abi.encodeCall(IERC7913SignatureVerifier.verify,(signer.slice(20),hash,signature))) (node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol#142-144)
+Low level call in MockHookToken._update(address,address,uint256) (contracts/test/FeesMocks.sol#33-43):
+	- (ok,ret) = hookTarget.call(hookData) (contracts/test/FeesMocks.sol#37)
+Low level call in MockBuybackRouter.swapExactInToSuper(address,uint256,uint256,address,uint256) (contracts/test/FeesMocks.sol#67-82):
+	- (ok,None) = msg.sender.call(abi.encodeCall(IDistributorLike.swapAndBurn,(tokenIn,1,0,deadline))) (contracts/test/FeesMocks.sol#72)
+Low level call in TestOperatorForwarder.exec(address,bytes) (contracts/test/TestOperatorForwarder.sol#8-13):
+	- (ok,res) = target.call(data) (contracts/test/TestOperatorForwarder.sol#11)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+
+Detector: missing-inheritance
+ERC20Burnable (node_modules/@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol#14-39) should inherit from ISuperToken (contracts/v2/ISuperToken.sol#7-9)
+SuperionFeeDistributor (contracts/fees/SuperionFeeDistributor.sol#54-339) should inherit from IDistributorLike (contracts/test/FeesMocks.sol#46-49)
+MockBuybackRouter (contracts/test/FeesMocks.sol#53-83) should inherit from IBuybackRouter (contracts/fees/SuperionFeeDistributor.sol#24-27)
+SuperionStakingV2Before (contracts/test/SuperionStakingV2Before.sol#18-211) should inherit from IStakingFees (contracts/fees/SuperionFeeDistributor.sol#16-20)
+SuperionStakingV2Before (contracts/test/SuperionStakingV2Before.sol#18-211) should inherit from IStakingV2 (contracts/v2/SuperionJobMarketplaceV2.sol#10-16)
+TestFakeMarket (contracts/test/TestFakeMarket.sol#7-14) should inherit from IMarketRoles (contracts/terms/MissionTerms.sol#4)
+SuperionStakingV2 (contracts/v2/SuperionStakingV2.sol#24-254) should inherit from IStakingFees (contracts/fees/SuperionFeeDistributor.sol#16-20)
+SuperionStakingV2 (contracts/v2/SuperionStakingV2.sol#24-254) should inherit from IStakingV2 (contracts/v2/SuperionJobMarketplaceV2.sol#10-16)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#missing-inheritance
+
+Detector: naming-convention
+Function Governor.CLOCK_MODE() (node_modules/@openzeppelin/contracts/governance/Governor.sol#796) is not in mixedCase
+Function IGovernor.COUNTING_MODE() (node_modules/@openzeppelin/contracts/governance/IGovernor.sol#202) is not in mixedCase
+Function GovernorCountingSimple.COUNTING_MODE() (node_modules/@openzeppelin/contracts/governance/extensions/GovernorCountingSimple.sol#32-34) is not in mixedCase
+Function GovernorVotes.CLOCK_MODE() (node_modules/@openzeppelin/contracts/governance/extensions/GovernorVotes.sol#45-51) is not in mixedCase
+Function Votes.CLOCK_MODE() (node_modules/@openzeppelin/contracts/governance/utils/Votes.sol#67-73) is not in mixedCase
+Function IERC6372.CLOCK_MODE() (node_modules/@openzeppelin/contracts/interfaces/IERC6372.sol#16) is not in mixedCase
+Function EIP712._EIP712Name() (node_modules/@openzeppelin/contracts/utils/cryptography/EIP712.sol#146-148) is not in mixedCase
+Function EIP712._EIP712Version() (node_modules/@openzeppelin/contracts/utils/cryptography/EIP712.sol#157-159) is not in mixedCase
+Parameter SuperionFeeDistributor.setParams(uint256,uint256,uint256)._epochLength (contracts/fees/SuperionFeeDistributor.sol#317) is not in mixedCase
+Parameter SuperionFeeDistributor.setParams(uint256,uint256,uint256)._claimWindow (contracts/fees/SuperionFeeDistributor.sol#317) is not in mixedCase
+Parameter SuperionFeeDistributor.setParams(uint256,uint256,uint256)._inactivityEpochs (contracts/fees/SuperionFeeDistributor.sol#317) is not in mixedCase
+Parameter SuperionFeeDistributor.setBuyback(address,address)._keeper (contracts/fees/SuperionFeeDistributor.sol#327) is not in mixedCase
+Parameter SuperionFeeDistributor.setBuyback(address,address)._router (contracts/fees/SuperionFeeDistributor.sol#327) is not in mixedCase
+Function SuperionStakingV2Before.CLOCK_MODE() (contracts/test/SuperionStakingV2Before.sol#80-82) is not in mixedCase
+Function SuperionStakingV2.CLOCK_MODE() (contracts/v2/SuperionStakingV2.sol#95-97) is not in mixedCase
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#conformance-to-solidity-naming-conventions
+
+Detector: naming-convention
+Variable SuperionMarketV3Seats.__roles (contracts/v3/SuperionMarketV3Seats.sol#26) is not in mixedCase
+Variable SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) is not in mixedCase
+Variable SuperionMarketV3Seats.__treasury (contracts/v3/SuperionMarketV3Seats.sol#28) is not in mixedCase
+Variable SuperionMarketV3Seats.__nextJobId (contracts/v3/SuperionMarketV3Seats.sol#29) is not in mixedCase
+Variable SuperionMarketV3Seats.__jobPaymentToken (contracts/v3/SuperionMarketV3Seats.sol#31) is not in mixedCase
+Variable SuperionMarketV3Seats.__jobSuperBudget (contracts/v3/SuperionMarketV3Seats.sol#32) is not in mixedCase
+Variable SuperionMarketV3Seats.__paymentTokens (contracts/v3/SuperionMarketV3Seats.sol#33) is not in mixedCase
+Variable SuperionMarketV3Seats.__voteCommits (contracts/v3/SuperionMarketV3Seats.sol#39) is not in mixedCase
+Variable SuperionMarketV3Seats.__totalVerifierBond (contracts/v3/SuperionMarketV3Seats.sol#42) is not in mixedCase
+Variable SuperionMarketV3Seats.__bondRate (contracts/v3/SuperionMarketV3Seats.sol#45) is not in mixedCase
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#conformance-to-solidity-naming-conventions
+
+Detector: naming-convention
+Function ISeatModuleId.SEATS_MODULE_ID() (contracts/v3/SuperionJobMarketplaceV3.sol#7) is not in mixedCase
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#conformance-to-solidity-naming-conventions
+
+Detector: too-many-digits
+LocalVrfCoordinatorMock._send(uint256,address,uint256[]) (contracts/test/LocalVrfCoordinatorMock.sol#25-28) uses literals with too many digits:
+	- g = 200000 (contracts/test/LocalVrfCoordinatorMock.sol#26)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#too-many-digits
+
+Detector: too-many-digits
+FrozenVrfDraw.constructor(FrozenVrfDraw.Config) (contracts/vrf/FrozenVrfDraw.sol#67-73) uses literals with too many digits:
+	- c.coordinator.code.length == 0 || c.keyHash == bytes32(0) || c.subscriptionId == 0 || c.callbackGasLimit < 100000 || c.callbackGasLimit > 2500000 || c.confirmations > 200 (contracts/vrf/FrozenVrfDraw.sol#70)
+FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99) uses literals with too many digits:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#too-many-digits
+
+Detector: too-many-digits
+Bytes.toNibbles(bytes) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#210-245) uses literals with too many digits:
+	- chunk_toNibbles_asm_0 = 0x0000000000000000ffffffffffffffff0000000000000000ffffffffffffffff & chunk_toNibbles_asm_0 << 64 | chunk_toNibbles_asm_0 (node_modules/@openzeppelin/contracts/utils/Bytes.sol#222-225)
+Bytes.toNibbles(bytes) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#210-245) uses literals with too many digits:
+	- chunk_toNibbles_asm_0 = 0x00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff & chunk_toNibbles_asm_0 << 32 | chunk_toNibbles_asm_0 (node_modules/@openzeppelin/contracts/utils/Bytes.sol#226-229)
+Bytes.reverseBytes32(bytes32) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#258-272) uses literals with too many digits:
+	- value = ((value >> 32) & 0x00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF) | ((value & 0x00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF) << 32) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#265-267)
+Bytes.reverseBytes32(bytes32) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#258-272) uses literals with too many digits:
+	- value = ((value >> 64) & 0x0000000000000000FFFFFFFFFFFFFFFF0000000000000000FFFFFFFFFFFFFFFF) | ((value & 0x0000000000000000FFFFFFFFFFFFFFFF0000000000000000FFFFFFFFFFFFFFFF) << 64) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#268-270)
+Bytes.reverseBytes16(bytes16) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#275-286) uses literals with too many digits:
+	- value = ((value & 0xFFFFFFFF00000000FFFFFFFF00000000) >> 32) | ((value & 0x00000000FFFFFFFF00000000FFFFFFFF) << 32) (node_modules/@openzeppelin/contracts/utils/Bytes.sol#282-284)
+ShortStrings.slitherConstructorConstantVariables() (node_modules/@openzeppelin/contracts/utils/ShortStrings.sol#40-122) uses literals with too many digits:
+	- FALLBACK_SENTINEL = 0x00000000000000000000000000000000000000000000000000000000000000FF (node_modules/@openzeppelin/contracts/utils/ShortStrings.sol#42)
+Math.log2(uint256) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#619-658) uses literals with too many digits:
+	- r = r | byte(uint256,uint256)(x >> r,0x0000010102020202030303030303030300000000000000000000000000000000) (node_modules/@openzeppelin/contracts/utils/math/Math.sol#656)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#too-many-digits
+
+Detector: unimplemented-functions
+SuperionGovernor (contracts/v2/SuperionGovernor.sol#16-99) does not implement functions:
+	- Governor._quorumReached(uint256) (node_modules/@openzeppelin/contracts/governance/Governor.sol#229)
+	- Governor._voteSucceeded(uint256) (node_modules/@openzeppelin/contracts/governance/Governor.sol#234)
+	- Governor.clock() (node_modules/@openzeppelin/contracts/governance/Governor.sol#792)
+MarketV3Base (contracts/v3/MarketV3Base.sol#26-214) does not implement functions:
+	- MarketV3Base._engine() (contracts/v3/MarketV3Base.sol#177)
+	- MarketV3Base._terms() (contracts/v3/MarketV3Base.sol#178)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unimplemented-functions
+
+Detector: unindexed-event-address
+Event Pausable.Paused(address) (node_modules/@openzeppelin/contracts/utils/Pausable.sol#23) has address parameters but no indexed parameters
+Event Pausable.Unpaused(address) (node_modules/@openzeppelin/contracts/utils/Pausable.sol#28) has address parameters but no indexed parameters
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unindexed-event-address-parameters
+
+Detector: unindexed-event-address
+Event IGovernor.ProposalCreated(uint256,address,address[],uint256[],string[],bytes[],uint256,uint256,string) (node_modules/@openzeppelin/contracts/governance/IGovernor.sol#118-128) has address parameters but no indexed parameters
+Event GovernorTimelockControl.TimelockChange(address,address) (node_modules/@openzeppelin/contracts/governance/extensions/GovernorTimelockControl.sol#31) has address parameters but no indexed parameters
+Event SuperionFeeDistributor.BuybackConfigSet(address,address) (contracts/fees/SuperionFeeDistributor.sol#103) has address parameters but no indexed parameters
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unindexed-event-address-parameters
+
+Detector: unused-state
+SuperionMarketV3Seats.__roles (contracts/v3/SuperionMarketV3Seats.sol#26) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__treasury (contracts/v3/SuperionMarketV3Seats.sol#28) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__nextJobId (contracts/v3/SuperionMarketV3Seats.sol#29) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__jobPaymentToken (contracts/v3/SuperionMarketV3Seats.sol#31) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__jobSuperBudget (contracts/v3/SuperionMarketV3Seats.sol#32) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__paymentTokens (contracts/v3/SuperionMarketV3Seats.sol#33) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__voteCommits (contracts/v3/SuperionMarketV3Seats.sol#39) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__totalVerifierBond (contracts/v3/SuperionMarketV3Seats.sol#42) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__bondRate (contracts/v3/SuperionMarketV3Seats.sol#45) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-state-variable
+
+Detector: constable-states
+MarketV3Base._clockAnchor (contracts/v3/MarketV3Base.sol#113) should be constant 
+MarketV3Base.nextJobId (contracts/v3/MarketV3Base.sol#84) should be constant 
+MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107) should be constant 
+MarketV3Base.treasury (contracts/v3/MarketV3Base.sol#27) should be constant 
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#state-variables-that-could-be-declared-constant
+
+Detector: constable-states
+SuperionMarketV3Seats.__nextJobId (contracts/v3/SuperionMarketV3Seats.sol#29) should be constant 
+SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) should be constant 
+SuperionMarketV3Seats.__totalVerifierBond (contracts/v3/SuperionMarketV3Seats.sol#42) should be constant 
+SuperionMarketV3Seats.__treasury (contracts/v3/SuperionMarketV3Seats.sol#28) should be constant 
+SuperionMarketV3Seats._clockAnchor (contracts/v3/SuperionMarketV3Seats.sol#43) should be constant 
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#state-variables-that-could-be-declared-constant
+. analyzed (200 contracts with 102 detectors), 381 result(s) found

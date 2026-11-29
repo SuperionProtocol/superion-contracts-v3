@@ -78,7 +78,7 @@ describe('THREE-LIMITS FIX (LOCAL PROTOTYPE, MOCK VRF, not deployed, not audited
   const before=await f.staking.lockedStake(J);await f.market.connect(await signer(J)).exitVerifier();expect(await f.staking.lockedStake(J)).to.equal(before-S('900'));
   evidence.push({case:'fix2-slashed-drawn-juror-still-seated',juror:J,slashCause:'appeal reversal (2026-11-29)',bondAfterDeservedPenalty:after.bond,removedFromRegistry:true,seated:true,oldOutcome:'NotEnoughVerifiers -> Safe'});
  });
- it('(2) no cheap sabotage: a drawn juror who withholds his vote elsewhere on purpose cannot break the jury and cannot leave; a third party cannot change the jury either [ABSENT-VERIFIER-2026-11-29: the withheld reveal is no longer slashed, only unpaid]',async()=>{
+ it('(2) no cheap sabotage: a drawn juror who withholds his vote elsewhere on purpose cannot break the jury and cannot leave; a third party cannot change the jury either [2026-11-29: the withheld reveal costs only the SMALL no-reveal penalty]',async()=>{
   const f=await loadFixture(fxt);await f.terms.setParams({...P,minVerifierStake:S('500'),maxPenalty:S('500')});const abi=ethers.AbiCoder.defaultAbiCoder();
   const other=await challenge(f,await job(f));await H.draw(f,other);const c=Array.from(await f.market.committeeOf(other)),J=c[2];const rd=await f.market.rounds(other,0);
   const X=await challenge(f,await job(f));let word=0n,sim;for(;;word++){sim=await simulate(f,X,word);if(sim.picks&&sim.picks.includes(J))break;}
@@ -86,11 +86,12 @@ describe('THREE-LIMITS FIX (LOCAL PROTOTYPE, MOCK VRF, not deployed, not audited
   for(let i=0;i<3;i++)await f.market.connect(await signer(c[i])).commitVote(other,ethers.keccak256(abi.encode(['bool','bytes32','address','uint256'],[true,ethers.id('s'+i),c[i],other])));
   await time.increaseTo(rd.commitDeadline+1n);for(let i=0;i<2;i++)await f.market.connect(await signer(c[i])).revealVote(other,true,ethers.id('s'+i)); // J withholds on purpose
   await time.increaseTo(rd.revealDeadline+1n);await f.market.resolveDispute(other);await time.increaseTo((await f.market.effectiveProtectedDeadline(other))+1n);
-  const rc=await(await f.market.finalizeDispute(other)).wait();expect(penalized(f,rc)).to.deep.equal([]); // ABSENT-VERIFIER-2026-11-29: no slash for a missing reveal
-  expect((await f.market.verifiers(J)).bond).to.equal(S('1000'));await expect(f.market.connect(await signer(J)).exitVerifier()).to.be.revertedWithCustomError(f.market,'StakeReserved');
+  const rc=await(await f.market.finalizeDispute(other)).wait();const small=(await f.market.disputes(other)).penalty*BigInt(P.noRevealPenaltyBps)/10000n;
+  expect(penalized(f,rc).map(e=>[e.verifier,e.amount])).to.deep.equal([[J,small]]); // NO-REVEAL-PENALTY-2026-11-29: small penalty only
+  expect((await f.market.verifiers(J)).bond).to.equal(S('1000')-small);await expect(f.market.connect(await signer(J)).exitVerifier()).to.be.revertedWithCustomError(f.market,'StakeReserved');
   for(const a of sim.picks)await expect(f.engine.connect(f.outsider).releaseCandidate(X,0,pool.indexOf(a))).to.be.revertedWithCustomError(f.engine,'StillLocked');
   await f.market.connect(f.outsider).drawCommittee(X);expect(Array.from(await f.market.committeeOf(X))).to.deep.equal(sim.picks);
-  evidence.push({case:'fix2-no-cheap-sabotage',saboteur:J,penaltyPaid:0n,rule:'2026-11-29 absent not slashed',juryAsDrawn:true});
+  evidence.push({case:'fix2-no-cheap-sabotage',saboteur:J,penaltyPaid:'small no-reveal penalty',rule:'2026-11-29 commit-without-reveal = small penalty',juryAsDrawn:true});
  });
 
  // ------------------------------------------------------------------ (3) non-selected candidates can leave once the result is public

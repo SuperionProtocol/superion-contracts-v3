@@ -287,7 +287,7 @@ describe("Superion V3 JobMarketplace", function () {
       expect((await f.market.jobs(id)).status).to.equal(Status.Finalized);
       expect(await bal(f, f.market)).to.equal(0n);
     });
-    it("non-revealer NOT slashed since 2026-11-29 (was: scaled penalty); invalid outcome: provider slashed, challenger reimbursed, creator refunded", async function () {
+    it("non-revealer gets only the SMALL no-reveal penalty since 2026-11-29 (10 % of the scaled penalty); invalid outcome: provider slashed, challenger reimbursed, creator refunded", async function () {
       const f = await loadFixture(fx5);
       const id = await completedJob(f, 2400);
       const c = await challengeAndDraw(f, id);
@@ -299,7 +299,7 @@ describe("Superion V3 JobMarketplace", function () {
       await f.market.finalizeDispute(id);
       const [bond, pen, fee] = await f.market.disputeAmounts(S(2400)); // pen = 120 (5 %)
       expect(pen).to.equal(S(120));
-      expect(await bondOf(f, c[2])).to.equal(S(1000)); // ABSENT-VERIFIER-2026-11-29: was S(1000) - pen
+      expect(await bondOf(f, c[2])).to.equal(S(1000) - pen / 10n); // NO-REVEAL-PENALTY-2026-11-29: 10 % of pen (was the full pen)
       expect((await f.market.jobs(id)).status).to.equal(Status.Refunded);
       expect((await bal(f, f.creator)) - cr0).to.equal(S(2400));
       const rest = S(2400) - 2n * fee;

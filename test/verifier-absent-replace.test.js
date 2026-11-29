@@ -1,9 +1,12 @@
 // ABSENT-VERIFIER-2026-11-29 — LOCAL PROTOTYPE ONLY (Hardhat 31337). VRF = LOCAL MOCK (no proof verification).
 // Rule decided by Mensur (28-29 Nov 2026):
-//  - a drawn verifier has `responseWindow` (default 10 minutes, governance parameter, bounds 5 min .. 1 day) to COMMIT;
+//  - a drawn verifier has `responseWindow` (default 2 HOURS since 29 Nov 14:40, governance parameter, bounds 5 min .. 1 day;
+//    10 minutes for fast testnet tests, used by most cases below) to COMMIT;
 //  - after it, anyone may ask for a replacement: a new verifier is drawn with VRF (same frozen-snapshot engine), never
 //    one who already sat on this job, never a party; the absent one is NOT slashed and only loses that dispute's fee;
-//  - a verifier who votes against the majority that an APPEAL jury overturns is still slashed (unchanged).
+//  - a verifier who votes against the majority that an APPEAL jury overturns is still slashed (unchanged);
+//  - NO-REVEAL-PENALTY (29 Nov, Mensur): a juror who COMMITS but never REVEALS loses a SMALL share of the duty penalty
+//    (noRevealPenaltyBps, default 10 %, max 25 %), no fee-pool suspension. A pure no-show (no commit) loses nothing.
 const {expect}=require('chai');const {loadFixture}=require('@nomicfoundation/hardhat-network-helpers');
 const H=require('../helpers/filing-shortage-fixture.cjs');const {ethers,P,S,time}=H;const {oracle}=require('../helpers/legacy-vrf-fixture.cjs');
 const {artifacts}=require('hardhat');const fs=require('fs');const evidence=[];
@@ -26,8 +29,9 @@ describe('ABSENT VERIFIER 2026-11-29: no penalty for a no-show, random replaceme
  after(()=>{fs.mkdirSync('logs',{recursive:true});fs.writeFileSync('logs/verifier-absent-replace-evidence.json',JSON.stringify({warning:'LOCAL Hardhat 31337 only; VRF is a LOCAL MOCK; nothing deployed; not an audit',cases:evidence},(_,v)=>typeof v==='bigint'?v.toString():v,2)+'\n');});
 
  // ---------------------------------------------------------------- parameter
- it('responseWindow: default 10 minutes in the config; governance parameter bound per mission; bounds 5 min .. 1 day; only the market admin can change it',async()=>{
-  const f=await loadFixture(fxt);expect(P.responseWindow).to.equal(600);expect((await f.terms.current()).responseWindow).to.equal(600n);
+ it('responseWindow: default 2 HOURS in the config (10 min allowed for fast tests); governance parameter bound per mission; bounds 5 min .. 1 day; only the market admin can change it',async()=>{
+  const f=await loadFixture(fxt);expect(P.responseWindow).to.equal(7200);expect(P.voteCommitWindow).to.equal(150); // testnet config: 150 s commit window => replacement inert until lengthened
+  expect((await f.terms.current()).responseWindow).to.equal(600n); // this suite runs the fast 10-minute setting
   expect(await f.terms.MIN_RESPONSE()).to.equal(300n);expect(await f.terms.MAX_RESPONSE()).to.equal(86400n);
   for(const bad of [0,299,86401])await expect(f.terms.setParams({...PR,responseWindow:bad})).to.be.revertedWithCustomError(f.terms,'InvalidParams');
   await expect(f.terms.connect(f.outsider).setParams({...PR,responseWindow:900})).to.be.revertedWithCustomError(f.terms,'AccessControlUnauthorizedAccount');
@@ -35,7 +39,7 @@ describe('ABSENT VERIFIER 2026-11-29: no penalty for a no-show, random replaceme
   await f.terms.setParams({...PR,responseWindow:300});await f.terms.setParams({...PR,responseWindow:86400});
   expect(await f.terms.responseWindow(id)).to.equal(600n); // existing mission keeps its rule
   const id2=await H.completed(f);expect(await f.terms.responseWindow(id2)).to.equal(86400n);
-  evidence.push({case:'param',default:600,min:300,max:86400,boundPerMission:true});
+  evidence.push({case:'param',default:7200,fastTestValue:600,min:300,max:86400,boundPerMission:true});
  });
 
  // ---------------------------------------------------------------- timing 10 minutes
@@ -102,13 +106,87 @@ describe('ABSENT VERIFIER 2026-11-29: no penalty for a no-show, random replaceme
   evidence.push({case:'full-dispute-after-replacement',outcome:'creator wins (refund)',absentFee:0n,voterFee:after[1]-before[1],newcomerFee:after[2]-before[2]});
  });
 
- it('a juror who commits but never reveals is not slashed either: only unpaid, recorded by VerifierAbsent (transparency event)',async()=>{
+ it('NO-REVEAL PENALTY: a juror who commits but never reveals loses only the SMALL penalty (10 % of the duty penalty), is recorded absent, unpaid, and NOT suspended from the verifier fee pool',async()=>{
   const f=await loadFixture(fxt);const {id,c}=await dispute(f);for(const a of c)await commit(f,id,a,true);
   const rd=await f.market.rounds(id,0);await time.increaseTo(rd.commitDeadline+1n);await reveal(f,id,c[0],true);await reveal(f,id,c[1],true);
+  await time.increaseTo(rd.revealDeadline+1n);const rcR=await(await f.market.resolveDispute(id)).wait();expect(events(f,rcR,'VerifierPenalized').length).to.equal(0);
+  await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);
+  const d=await f.market.disputes(id);const small=d.penalty*1000n/10000n;expect(d.penalty).to.equal(S('100'));expect(small).to.equal(S('10'));
+  const b=await f.token.balanceOf(c[2]);const sup0=await f.token.totalSupply();const rc=await(await f.market.finalizeDispute(id)).wait();
+  expect(events(f,rc,'VerifierAbsent').map(e=>e.verifier)).to.deep.equal([c[2]]);
+  expect(events(f,rc,'VerifierPenalized').map(e=>[e.verifier,e.amount])).to.deep.equal([[c[2],small]]);
+  expect(events(f,rc,'VerifierFeePaid').map(e=>e.verifier).sort()).to.deep.equal([c[0],c[1]].sort()); // unpaid
+  expect(await f.token.balanceOf(c[2])).to.equal(b);expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000')-small);
+  expect((await f.market.verifiers(c[2])).reserved).to.equal(0n);expect((await f.market.verifiers(c[2])).duties).to.equal(0n);
+  expect(await f.token.totalSupply()).to.be.lte(sup0-small); // the small penalty is burned like every slash
+  const fd=await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor());expect(await fd.suspendedUntil(c[2])).to.equal(0n); // no pool suspension
+  evidence.push({case:'no-reveal-small-penalty',dutyPenalty:d.penalty,smallPenalty:small,share:'10 %',feePoolSuspension:false});
+ });
+
+ it('NO-REVEAL PENALTY vs NO-SHOW in the same dispute: the replaced no-show (never committed) loses nothing; the juror who committed without revealing pays the small penalty; parameter 0 switches it off',async()=>{
+  const f=await loadFixture(fxt);const {id,c,t0}=await dispute(f);
+  await commit(f,id,c[0],true);await commit(f,id,c[1],true); // c[2] never commits: no-show
+  await time.setNextBlockTimestamp(t0+601n);const {newcomer}=await replace(f,id,2);await commit(f,id,newcomer,true);
+  const rd=await f.market.rounds(id,0);await time.increaseTo(rd.commitDeadline+1n);await reveal(f,id,c[0],true);await reveal(f,id,newcomer,true); // c[1] committed, never reveals
   await time.increaseTo(rd.revealDeadline+1n);await f.market.resolveDispute(id);await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);
-  const b=await f.token.balanceOf(c[2]);const rc=await(await f.market.finalizeDispute(id)).wait();
-  expect(events(f,rc,'VerifierAbsent').map(e=>e.verifier)).to.deep.equal([c[2]]);expect(events(f,rc,'VerifierPenalized').length).to.equal(0);
-  expect(await f.token.balanceOf(c[2])).to.equal(b);expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000'));
+  const rc=await(await f.market.finalizeDispute(id)).wait();
+  expect(events(f,rc,'VerifierPenalized').map(e=>[e.verifier,e.amount])).to.deep.equal([[c[1],S('10')]]);
+  expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000'));expect((await f.market.verifiers(c[1])).bond).to.equal(S('990'));
+  // governance switch-off (bound per mission): a later mission with 0 has no no-reveal penalty
+  await f.terms.setParams({...PR,noRevealPenaltyBps:0});const g=await dispute(f);for(const a of g.c)await commit(f,g.id,a,true);
+  const rg=await f.market.rounds(g.id,0);await time.increaseTo(rg.commitDeadline+1n);await reveal(f,g.id,g.c[0],true);await reveal(f,g.id,g.c[1],true);
+  await time.increaseTo(rg.revealDeadline+1n);await f.market.resolveDispute(g.id);await time.increaseTo((await f.market.effectiveProtectedDeadline(g.id))+1n);
+  const rc2=await(await f.market.finalizeDispute(g.id)).wait();expect(events(f,rc2,'VerifierPenalized').length).to.equal(0);expect(events(f,rc2,'VerifierAbsent').map(e=>e.verifier)).to.deep.equal([g.c[2]]);
+  evidence.push({case:'no-show-vs-no-reveal',noShowPenalty:0n,noRevealPenalty:S('10'),offWhenZero:true});
+ });
+
+ it('NO-REVEAL PENALTY parameter: default 10 % (1000 bps) of the duty penalty, max 25 %, bound per mission, admin only',async()=>{
+  const f=await loadFixture(fxt);expect(P.noRevealPenaltyBps).to.equal(1000);expect(await f.terms.MAX_NO_REVEAL_BPS()).to.equal(2500n);
+  await expect(f.terms.setParams({...PR,noRevealPenaltyBps:2501})).to.be.revertedWithCustomError(f.terms,'InvalidParams');
+  await expect(f.terms.connect(f.outsider).setParams({...PR,noRevealPenaltyBps:500})).to.be.revertedWithCustomError(f.terms,'AccessControlUnauthorizedAccount');
+  const id=await H.completed(f);expect(await f.terms.noRevealPenaltyBps(id)).to.equal(1000n);
+  await f.terms.setParams({...PR,noRevealPenaltyBps:2500});expect(await f.terms.noRevealPenaltyBps(id)).to.equal(1000n); // existing mission keeps its rule
+  const id2=await H.completed(f);expect(await f.terms.noRevealPenaltyBps(id2)).to.equal(2500n);
+  await f.terms.setParams({...PR,noRevealPenaltyBps:0});
+ });
+
+ it('NO-REVEAL PENALTY in the APPEAL round too, and never stacked: an overturned round-0 voter (revealed) gets the full penalty, an appeal juror who committed without revealing gets only the small one',async()=>{
+  const f=await loadFixture(fxt);const {id,c}=await dispute(f);
+  await commit(f,id,c[0],true);await commit(f,id,c[1],true);await commit(f,id,c[2],false);
+  let rd=await f.market.rounds(id,0);await time.increaseTo(rd.commitDeadline+1n);await reveal(f,id,c[0],true);await reveal(f,id,c[1],true);await reveal(f,id,c[2],false);
+  await f.market.resolveDispute(id);expect((await f.market.disputes(id)).outcomeValid).to.equal(true);
+  await f.market.connect(f.creator).appeal(id);await H.draw(f,id);const c1=Array.from(await f.market.committeeOf(id));
+  for(let i=0;i<5;i++)await commit(f,id,c1[i],false);
+  rd=await f.market.rounds(id,1);await time.increaseTo(rd.commitDeadline+1n);for(let i=0;i<4;i++)await reveal(f,id,c1[i],false); // c1[4] committed, never reveals
+  await time.increaseTo(rd.revealDeadline+1n);const rc=await(await f.market.resolveDispute(id)).wait(); // appeal round: settles at once
+  expect((await f.market.disputes(id)).phase).to.equal(4n);const pen=events(f,rc,'VerifierPenalized').map(e=>[e.verifier,e.amount]);
+  expect(pen).to.deep.include.members([[c[0],S('100')],[c[1],S('100')],[c1[4],S('10')]]);expect(pen.length).to.equal(3);
+  evidence.push({case:'appeal-no-reveal',overturnedFull:[c[0],c[1]],appealNoReveal:c1[4]});
+ });
+
+ // ---------------------------------------------------------------- 2 HOURS (production default)
+ it('2 HOURS (production default 7200 s): refused at 1h59m59s and at exactly 2h00m00s, allowed at 2h00m01s; newcomer gets 2 h; with a 4 h commit window the round is extended only when needed (max +4 h per replacement)',async()=>{
+  const f=await loadFixture(fxt);await f.terms.setParams({...PR,responseWindow:7200,voteCommitWindow:4*3600,voteRevealWindow:3600});const {id,c,t0}=await dispute(f);
+  for(const a of c)expect(await f.market.seatDeadline(id,a)).to.equal(t0+7200n);
+  const rd0=await f.market.rounds(id,0);expect(rd0.commitDeadline).to.equal(t0+4n*3600n);
+  await time.setNextBlockTimestamp(t0+7199n);await expect(f.market.replaceAbsent(id,2)).to.be.revertedWithCustomError(f.market,'TooEarly');
+  await time.setNextBlockTimestamp(t0+7200n);await expect(f.market.replaceAbsent(id,2)).to.be.revertedWithCustomError(f.market,'TooEarly');
+  await time.setNextBlockTimestamp(t0+7201n);await f.market.connect(f.outsider).replaceAbsent(id,2);
+  const rd1=await f.market.rounds(id,0);expect(rd1.commitDeadline).to.equal(t0+7201n+2n*7200n); // 2 h to deliver + 2 h for the newcomer
+  expect(rd1.revealDeadline-rd1.commitDeadline).to.equal(rd0.revealDeadline-rd0.commitDeadline);
+  await fulfillKey(f,id,2n);const rc2=await(await f.market.seatReplacement(id)).wait();const nc=events(f,rc2,'VerifierReplaced')[0];
+  const blk=BigInt((await ethers.provider.getBlock(rc2.blockNumber)).timestamp);expect(nc.responseDeadline).to.equal(blk+7200n);expect(await f.market.seatDeadline(id,nc.replacement)).to.equal(blk+7200n);
+  expect(await f.market.seatDeadline(id,nc.replacement)).to.be.lte(rd1.commitDeadline);
+  evidence.push({case:'two-hours',refusedAt:['1h59m59s','2h00m00s'],allowedAt:'2h00m01s',commitWindowRecommended:'>= 2 x responseWindow (4 h)',extensionPerReplacementMax:'4 h'});
+ });
+
+ it('2 HOURS with a commit window SHORTER than the response window: replacement can never start (TooLate) and nothing breaks: the jurors present decide as before (why the commit window must be > 2 h)',async()=>{
+  const f=await loadFixture(fxt);await f.terms.setParams({...PR,responseWindow:7200,voteCommitWindow:3600,voteRevealWindow:600});const {id,c,t0}=await dispute(f);
+  await commit(f,id,c[0],true);await commit(f,id,c[1],true);
+  const rd=await f.market.rounds(id,0);await time.setNextBlockTimestamp(rd.commitDeadline);await expect(f.market.replaceAbsent(id,2)).to.be.revertedWithCustomError(f.market,'TooEarly'); // still inside its 2 h
+  await time.setNextBlockTimestamp(rd.commitDeadline+1n);await reveal(f,id,c[0],true);await reveal(f,id,c[1],true);
+  await time.setNextBlockTimestamp(t0+7201n);await expect(f.market.replaceAbsent(id,2)).to.be.revertedWithCustomError(f.market,'TooLate'); // 2 h passed, but the commit phase is over
+  await f.market.resolveDispute(id);expect((await f.market.disputes(id)).outcomeValid).to.equal(true);
  });
 
  it('CHEATER STILL SLASHED: the round-0 majority overturned by the appeal jury is penalized, a replacement juror included; replacement also works in the appeal round and excludes round-0 members',async()=>{

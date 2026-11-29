@@ -1,0 +1,28 @@
+Slither 0.11.6 (v2: + no-reveal penalty), findings touching market/base/seats/terms:
+13 ('High', 'uninitialized-state')
+1 ('Informational', 'assembly')
+4 ('Informational', 'cyclomatic-complexity')
+5 ('Informational', 'dead-code')
+1 ('Informational', 'missing-inheritance')
+11 ('Informational', 'naming-convention')
+4 ('Informational', 'pragma')
+1 ('Informational', 'unimplemented-functions')
+9 ('Informational', 'unused-state')
+14 ('Low', 'calls-loop')
+2 ('Low', 'missing-zero-check')
+4 ('Low', 'reentrancy-benign')
+16 ('Low', 'timestamp')
+1 ('Medium', 'divide-before-multiply')
+1 ('Medium', 'incorrect-equality')
+10 ('Medium', 'reentrancy-no-eth')
+4 ('Medium', 'uninitialized-local')
+11 ('Medium', 'unused-return')
+9 ('Optimization', 'constable-states')
+
+Changes vs first 29 Nov run:
+('Informational', 'cyclomatic-complexity') 3 -> 4
+('Informational', 'missing-inheritance') 0 -> 1
+('Informational', 'pragma') 0 -> 4
+('Low', 'reentrancy-benign') 5 -> 4
+('Medium', 'reentrancy-no-eth') 7 -> 10
+('Medium', 'uninitialized-local') 5 -> 4

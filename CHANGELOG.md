@@ -92,3 +92,13 @@ First public snapshot (commit `5036bd8`): `SuperionJobMarketplaceV3` with blockh
 - Jury seating code moved to the delegatecall-only module `SuperionMarketV3Seats` (EIP-170); storage moved verbatim to `MarketV3Base`
   (layout unchanged, 3 mappings appended; checked by test). Market constructor takes the module address as a new last argument.
 - Overturned-majority slash (appeal) unchanged. Tests: 399 passing (382 before + 17 new; 18 old tests updated).
+
+## 2026-11-29 (v2): small no-reveal penalty, 2 h response window, replace keeper (LOCAL ONLY, not deployed, not audited)
+- New mission parameter `noRevealPenaltyBps` (default 1000 = 10 % of the dispute's duty penalty, max 2500, 0 = off), bound per mission.
+  Only a juror who COMMITTED but never REVEALED pays it (VerifierPenalized, burned like other slashes). No fee-pool suspension.
+  Pure no-shows (no commit) still lose nothing. The global registry rule still applies (bond below min stake => leaves the list).
+- Config default `responseWindow` = 7200 s (2 h, Mensur 29 Nov 14:40); bounds unchanged (5 min .. 1 day); 600 s for fast testnet tests.
+  A replacement needs `voteCommitWindow > responseWindow` (recommended >= 2 x, e.g. 4 h for 2 h). Testnet config still has 150 s.
+- `scripts/keeper/replace-keeper.cjs`: keeper bot (ethers v6), env-only config, dry-run, chain allow-list (default 31337),
+  simulate-before-send. `scripts/keeper/e2e-local.cjs`: end-to-end on a local Hardhat node (`keeper-e2e-2026-11-29.json`).
+- Tests: 404 passing (382 before + 22 new; 18 old tests updated).

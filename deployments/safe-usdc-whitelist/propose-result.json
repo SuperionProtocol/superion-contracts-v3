@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "executed": false,
+  "chainId": 84532,
+  "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+  "mainnetSafeUntouched": "0xB633ae886bbb0939E0cB7130be0D367CED9f87D4",
+  "proposer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "safeNonceBefore": "3",
+  "queueLink": "https://app.safe.global/transactions/queue?safe=basesep:0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+  "results": [
+    {
+      "label": "nonce3-schedule-usdc",
+      "safeTxHash": "0x030b86c152f59d5a9761a0d5649e6225735ae6194ea159e2bdd91f7cbe18c8a6",
+      "postStatus": 201,
+      "verification": {
+        "nonce": 3,
+        "safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+        "to": "0x0b853CA97C741688e589344a95156711075c633E",
+        "value": "0",
+        "operation": 0,
+        "safeTxHash": "0x030b86c152f59d5a9761a0d5649e6225735ae6194ea159e2bdd91f7cbe18c8a6",
+        "isExecuted": false,
+        "confirmationsRequired": 2,
+        "confirmationsCount": 1,
+        "confirmationOwners": [
+          "0xE60322A5543C2bAD26115053B586d9679F4A939f"
+        ],
+        "signatureTypes": [
+          "ETH_SIGN"
+        ],
+        "proposer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+        "trusted": true,
+        "submissionDate": "2026-11-26T11:29:13.294489Z",
+        "dataPreview": "0x01d5062a",
+        "dataDecodedMethod": "schedule"
+      },
+      "ok": true
+    },
+    {
+      "label": "nonce4-vrf-accept",
+      "safeTxHash": "0x59291ddf49b4011520f8f99b1426a588340f37373e5556136f2e104b366fe0a9",
+      "postStatus": 201,
+      "verification": {
+        "nonce": 4,
+        "safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+        "to": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+        "value": "0",
+        "operation": 0,
+        "safeTxHash": "0x59291ddf49b4011520f8f99b1426a588340f37373e5556136f2e104b366fe0a9",
+        "isExecuted": false,
+        "confirmationsRequired": 2,
+        "confirmationsCount": 1,
+        "confirmationOwners": [
+          "0xE60322A5543C2bAD26115053B586d9679F4A939f"
+        ],
+        "signatureTypes": [
+          "ETH_SIGN"
+        ],
+        "proposer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+        "trusted": true,
+        "submissionDate": "2026-11-26T11:29:14.432168Z",
+        "dataPreview": "0xb2a7cac5",
+        "dataDecodedMethod": "acceptSubscriptionOwnerTransfer"
+      },
+      "ok": true
+    }
+  ],
+  "proposedAt": "2026-11-26T11:29:14.904Z"
+}

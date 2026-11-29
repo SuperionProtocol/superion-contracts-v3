@@ -1,0 +1,135 @@
+{
+  "ok": true,
+  "simulatedOnly": true,
+  "broadcast": false,
+  "forkFrom": {
+    "chainId": "84532",
+    "blockNumber": 63849507,
+    "timestamp": 1795691771,
+    "timeZurich": "26.11.2026 12:16:11"
+  },
+  "operationId": "0x76e116a6fc0f7688d7fcee1bdc4056f4d3c446796e8fbb34ccc8038e7fcac736",
+  "salt": "0x83279793a471011e27169080f08f749468d96d4cf257550b9d06527feac2690a",
+  "scheduleEtaUnix": "1795864573",
+  "vrf": {
+    "ok": true,
+    "error": null,
+    "ownerBefore": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+    "ownerAfter": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+  },
+  "usdcAfterExecute": {
+    "allowed": true,
+    "maxBudget": "3000000000",
+    "superPerUnit": "1000000000000"
+  },
+  "jobId": "3",
+  "checks": [
+    {
+      "label": "USDC pas encore autorise",
+      "ok": true,
+      "detail": "{\"allowed\":false,\"maxBudget\":\"0\",\"superPerUnit\":\"0\"}"
+    },
+    {
+      "label": "admin marche = Timelock seulement",
+      "ok": true
+    },
+    {
+      "label": "minDelay 48 h",
+      "ok": true,
+      "detail": "172800"
+    },
+    {
+      "label": "USDC 6 decimales",
+      "ok": true,
+      "detail": "USDC"
+    },
+    {
+      "label": "hashOperation on-chain = hash hors chaine",
+      "ok": true,
+      "detail": "0x76e116a6fc0f7688d7fcee1bdc4056f4d3c446796e8fbb34ccc8038e7fcac736"
+    },
+    {
+      "label": "operation absente avant schedule",
+      "ok": true
+    },
+    {
+      "label": "garde accepte schedule en CALL (operation 0)",
+      "ok": true
+    },
+    {
+      "label": "garde refuse DELEGATECALL (operation 1)",
+      "ok": true,
+      "detail": "VM Exception while processing transaction: reverted with custom error 'DelegateCallBlocked()'"
+    },
+    {
+      "label": "garde accepte accept VRF en CALL",
+      "ok": true
+    },
+    {
+      "label": "le deployeur ne peut pas schedule",
+      "ok": true,
+      "detail": "revert"
+    },
+    {
+      "label": "VRF acceptSubscriptionOwnerTransfer depuis le Safe (fork)",
+      "ok": true,
+      "detail": "{\"tx\":\"0xab03b7becf3d5c257bca16af4a3b6317be745538c430bf9fed56b661c2b1f2a7\",\"status\":1,\"ownerAfter\":\"0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6\",\"nativeBalance\":\"0.099997069716189242\"}"
+    },
+    {
+      "label": "schedule reussi (CallScheduled)",
+      "ok": true,
+      "detail": "{\"hash\":\"0x6949ab97b64387c6c114fa7290e29c1d515034e1dc21ab7bf14a25ec4f758ed8\",\"block\":63849509,\"eta\":\"1795864573\"}"
+    },
+    {
+      "label": "pas encore pret ni fait",
+      "ok": true
+    },
+    {
+      "label": "execute trop tot est refuse",
+      "ok": true,
+      "detail": "revert"
+    },
+    {
+      "label": "operation prete apres 48 h",
+      "ok": true
+    },
+    {
+      "label": "execute reussi et USDC autorise",
+      "ok": true,
+      "detail": "{\"hash\":\"0x8a6fadd77bd5b4ba40f84aff7c3b22e53af14d904d8f6808830fc50d45725a6e\",\"block\":63849511,\"allowed\":true,\"maxBudget\":\"3000000000\",\"superPerUnit\":\"1000000000000\"}"
+    },
+    {
+      "label": "maxJobBudgetForToken(USDC) = 3000 USDC ou borne par le plafond de stake",
+      "ok": true,
+      "detail": "1500000000"
+    },
+    {
+      "label": "USDC de test credites sur le fork (slot 9)",
+      "ok": true,
+      "detail": "1000000000"
+    },
+    {
+      "label": "mission USDC 100 : frais 10 = 5 / 2,5 / 2 / 0,5",
+      "ok": true,
+      "detail": "10.0 / 5.0 / 2.5 / 2.0 / 0.5"
+    },
+    {
+      "label": "tresorerie (Timelock) recoit 5 USDC",
+      "ok": true
+    },
+    {
+      "label": "reserve de rachat 0,5 USDC",
+      "ok": true,
+      "detail": "500000"
+    },
+    {
+      "label": "3 verificateurs actifs touchent 2,5 USDC (arrondi au plus)",
+      "ok": true,
+      "detail": "2.499999"
+    },
+    {
+      "label": "module USDC = dettes",
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+  vrf_topUp_native 0x4b891e32bb9c4f85f6bbd8b2ac7b05150d747cab710cda6a04e2d39638c759f3 block 63669479
+  OK  B: tirage VRF reel recu state 2
+  B_drawCommittee 0xd5c015d385bd6751b03c4b3432a3dc289d496375d7e6124d83b09dd4e483e3d7 block 63669531
+  OK  B: jury de 3 parmi les verificateurs de test 
+  B_commit_0x8F54fF 0xc68c4490f2364a183f5fe31d4a10851fcaa24fe35444da8bc660bb4ca9a78399 block 63669533
+  B_commit_0xA83441 0x49a5433e5e4b3d4ac4b9a0ff88c8bc3290e56c348413e4b66fbae3a32a257625 block 63669536
+  B_commit_0x3E212B 0x981efc64249252b6475e8f107a0a3f50a13d39ee02065677f0eca90d68f83103 block 63669539
+  B_reveal_0x8F54fF 0xb6840ba970ebec179da72521920638df62c768c1979d7d41f3bbe736e711fa92 block 63670305
+  B_reveal_0xA83441 0x23d9ff543f566403ab1ba8add03105945dfd27e1f528e27a68955119242f15af block 63670308
+  B_reveal_0x3E212B 0x2c59f21dbb06a5352ff99d690470634c3fa4956cf874edc14e6584e43717778a block 63670310
+  B_resolveDispute 0xaf194fc66f46484494a77f6a91f65134248c7b902be2c2c367e7ec52d98f216c block 63670311
+  B_finalizeDispute 0x002447f12cd89b8b1b72de8cc9c2c8c2b139d3e20fd4d15d8b56a222acdc779f block 63670957
+  OK  B: prestataire gagnant, frais 10 SUPER = 5 / 2,5 / 2 / 0,5 
+  OK  B: tresorerie +5 SUPER 
+  OK  B: offre SUPER baisse d'au moins 0,5 (part brulee des frais) 0.5
+  OK  B: module = dettes 5.0
+FIN mission B, statut 5

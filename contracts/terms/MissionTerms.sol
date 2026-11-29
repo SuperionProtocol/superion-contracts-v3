@@ -36,11 +36,13 @@ contract MissionTerms {
         uint256 maxPenalty;
         uint256 minVoteFee;
         uint256 maxVoteFee;
+        uint16 verifierShareBps;   // FEES-2026-11-26: share of fee to ACTIVE verifiers (<= MAX_VERIFIER_SHARE_BPS); stakers get the remainder
     }
 
     uint256 internal constant BPS = 10_000;
     uint256 internal constant MAX_FEE_BPS = 1_000;
     uint256 internal constant MAX_TREASURY_SHARE_BPS = 5_000;
+    uint256 internal constant MAX_VERIFIER_SHARE_BPS = 5_000;
     uint256 internal constant MAX_COMMITTEE = 15;
     uint256 internal constant MIN_BOND_FLOOR = 1 ether / 1000;
 
@@ -155,7 +157,9 @@ contract MissionTerms {
     function _push(Params memory p) internal {
         if (p.feeBps > MAX_FEE_BPS) revert InvalidParams();
         if (p.treasuryShareBps > MAX_TREASURY_SHARE_BPS) revert InvalidParams();
-        if (uint256(p.burnShareBps) + p.treasuryShareBps > BPS) revert InvalidParams();
+        if (p.verifierShareBps > MAX_VERIFIER_SHARE_BPS) revert InvalidParams();
+        // treasury + verifiers + burn <= 100 %; stakers receive the exact remainder, so the split always sums to 100 %.
+        if (uint256(p.burnShareBps) + p.treasuryShareBps + p.verifierShareBps > BPS) revert InvalidParams();
         if (p.challengePeriod < 1 minutes) revert InvalidParams();
         if (p.challengePeriod > 30 days) revert InvalidParams();
         if (p.voteCommitWindow < 1 minutes) revert InvalidParams();

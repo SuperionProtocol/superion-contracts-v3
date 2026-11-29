@@ -1,0 +1,305 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Rapport frais Superion V3</title><style>body{font-family:'DejaVu Sans',Arial,sans-serif;font-size:10.5pt;line-height:1.45;margin:0;color:#222}
+h1{font-size:18pt;color:#123}h2{font-size:13pt;color:#134;border-bottom:1px solid #ccc;padding-bottom:3px;margin-top:18px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:9pt}th,td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;word-break:break-word}
+th{background:#e8eef5}tr:nth-child(even) td{background:#f7f9fb}code{font-size:8.5pt;background:#f2f2f2;padding:0 2px}
+@page{size:A4;margin:16mm}</style></head><body><h1>Superion V3 : nouveaux frais (décisions du 26 novembre 2026)</h1>
+<p>Rapport de travail, 26 novembre 2026. Copie locale : <code>/workspace/superion-v3-fees-local</code>. Les sources V3 d'origine et l'instantané d'audit n'ont pas été modifiés. Rien n'a été fait sur le mainnet ni sur le Safe mainnet. Le site n'a pas été modifié. Aucune clé n'a été affichée.</p>
+<h2>1. En bref</h2>
+<ul>
+<li>Les six décisions sont codées, testées en local et déployées sur <strong>Base Sepolia (testnet)</strong> sous forme de <strong>nouveaux</strong> contrats.</li>
+<li>Tests : <strong>382 réussis, 0 échec</strong> (351 tests existants, dont 6 ajustés au nouveau partage, et 31 nouveaux tests).</li>
+<li>Analyse statique (Slither) : <strong>1 seul résultat « High »</strong>, déjà présent dans la V3 d'origine. C'est une fausse alerte vérifiée (voir section 5).</li>
+<li>Test réel sur Base Sepolia : une mission sans contestation et une mission avec contestation (tirage Chainlink VRF réel, jury de 3). Tous les contrôles sont bons.</li>
+<li>Ce code <strong>n'est pas audité</strong>. Il faut un audit externe avant tout mainnet.</li>
+</ul>
+<h2>2. Ce qui a changé</h2>
+<table>
+<thead>
+<tr>
+<th>Décision</th>
+<th>Ce que fait le code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Frais 10 %</td>
+<td>feeBps = 1000 (plafond MAX_FEE_BPS = 1000). Partage des frais : 50 % entreprise, 25 % vérificateurs, 20 % stakers, 5 % brûlés, soit 5 / 2,5 / 2 / 0,5 % de la mission. Réglable par la gouvernance avec des bornes ; la part stakers est le reste, donc la somme fait toujours 100 %. Les parts sont figées pour chaque mission à sa création.</td>
+</tr>
+<tr>
+<td>2. Vérificateurs actifs</td>
+<td>Un vérificateur « s'enregistre » (checkIn) une fois par période (7 jours par défaut). Son poids = sa caution. S'il ne répond pas à un tirage, ou s'il quitte le registre, son poids de la période passe à 0 et il est suspendu 4 périodes. Aucune boucle sans limite : chacun réclame sa part lui-même.</td>
+</tr>
+<tr>
+<td>3. Missions en USDC</td>
+<td>Parts vérificateurs et stakers payées en USDC, à réclamer (claim). Seule la part brûlée (0,5 %) va dans une réserve, puis est échangée en SUPER et brûlée par un « keeper » via un routeur, avec prix plancher fixé par la gouvernance, minimum, délai et autorisation exacte. Missions en SUPER : parts en SUPER, part brûlée détruite tout de suite.</td>
+</tr>
+<tr>
+<td>4. Caution de contestation en USDC</td>
+<td>Nouvelle fonction optionnelle challengeJobInPaymentToken. Le client peut déposer sa caution en USDC, au taux de la mission figé. La caution des vérificateurs reste en SUPER. Le chemin SUPER fonctionne comme avant. Remboursements et récompenses cohérents dans les deux monnaies.</td>
+</tr>
+<tr>
+<td>5. Caution prestataire 20 %</td>
+<td>providerStakeBps = 2000 dans la configuration locale, avec un test.</td>
+</tr>
+<tr>
+<td>6. Client gagnant</td>
+<td>Remboursement complet, sans frais de 10 %. Vérifié par des tests (SUPER et USDC).</td>
+</tr>
+</tbody>
+</table>
+<p>Fichiers principaux :</p>
+<ul>
+<li><code>contracts/fees/SuperionFeeDistributor.sol</code> (nouveau) : reçoit les frais et les partage.</li>
+<li><code>contracts/v3/SuperionJobMarketplaceV3.sol</code> (modifié) : envoie les frais au module, caution en USDC, signale les vérificateurs inactifs. Taille 24 546 octets, sous la limite de 24 576.</li>
+<li><code>contracts/terms/MissionTerms.sol</code> (modifié) : nouvelle part vérificateurs, bornée à 50 %.</li>
+<li><code>scripts/v3/config.cjs</code> : nouvelle configuration MARKETPLACE_V3_PARAMS_FEES_2026_11_26.</li>
+<li>Différences complètes : <code>changements-vs-v3-original.diff</code>.</li>
+</ul>
+<h2>3. Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Série</th>
+<th>Résultat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Suite complète (<code>npx hardhat test</code>)</td>
+<td>382 réussis, 0 échec (environ 1 min)</td>
+</tr>
+<tr>
+<td>Tests existants</td>
+<td>351 réussis ; 6 ajustés car le partage des frais change volontairement (marqués « FEES-2026-11-26 adapted »)</td>
+</tr>
+<tr>
+<td>Nouveaux tests</td>
+<td>31 réussis : paramètres et bornes, partage SUPER et USDC, arrondis, vérificateurs actifs et suspendus, stakers en USDC, rachat et brûlage (glissement, remplissage partiel, réentrance), caution USDC (perdue, gagnée, appel), client gagnant, réentrance par jeton piégé</td>
+</tr>
+<tr>
+<td>Tests aléatoires (fuzz)</td>
+<td>400 partages aléatoires, puis 3 séries de 40 actions au hasard. À chaque étape : solde du module = ce qu'il doit, somme des réclamations ≤ pool, marché vide à la fin</td>
+</tr>
+</tbody>
+</table>
+<p>Journaux : <code>test-results-full.log</code>, <code>logs/fees-2026-11-26-evidence.json</code>.</p>
+<h2>4. Revue de sécurité (ligne par ligne)</h2>
+<table>
+<thead>
+<tr>
+<th>Point</th>
+<th>Constat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Contrôle d'accès</td>
+<td>distribute, addBurnReserve et onVerifierInactive : seulement le marché. Réglages : seulement l'admin du marché (Timelock). Rachat : keeper ou admin. Le lien marché et module est immuable dans les deux sens.</td>
+</tr>
+<tr>
+<td>Réentrance</td>
+<td>nonReentrant sur toutes les fonctions qui paient. État mis à jour avant les transferts. Sortie d'un vérificateur : appel au module déplacé après les changements d'état. Test avec un jeton piégé.</td>
+</tr>
+<tr>
+<td>Arrondis</td>
+<td>Toujours arrondi vers le bas pour les paiements ; la poussière reste dans le pool puis est reportée. Caution USDC arrondie vers le haut (au plus 1 unité).</td>
+</tr>
+<tr>
+<td>Débordement</td>
+<td>Solidity 0.8 vérifie tout. Pire produit (montant × prix plancher) très loin de la limite.</td>
+</tr>
+<tr>
+<td>Boucles</td>
+<td>Aucune boucle sans limite. Les périodes avancent d'un pas à la fois.</td>
+</tr>
+<tr>
+<td>Transfert qui échoue</td>
+<td>Si la trésorerie refuse un paiement (liste noire USDC), le montant est crédité et retiré plus tard. Une mission n'est jamais bloquée.</td>
+</tr>
+<tr>
+<td>Rachat et sandwich</td>
+<td>Prix plancher de la gouvernance, minimum, délai, autorisation exacte remise à 0. Le montant reçu est mesuré par le solde.</td>
+</tr>
+<tr>
+<td>Décimales</td>
+<td>USDC 6, SUPER 18 : conversion par le taux figé de la mission.</td>
+</tr>
+<tr>
+<td>Stockage</td>
+<td>Contrats non évolutifs : pas de risque de disposition de stockage.</td>
+</tr>
+<tr>
+<td>Événements</td>
+<td>Un événement pour chaque mouvement d'argent et chaque réglage.</td>
+</tr>
+</tbody>
+</table>
+<h2>5. Analyse statique (Slither 0.11.6)</h2>
+<table>
+<thead>
+<tr>
+<th>Gravité</th>
+<th>V3 d'origine</th>
+<th>Nouvelle version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High</td>
+<td>1</td>
+<td>1 (le même)</td>
+</tr>
+<tr>
+<td>Medium</td>
+<td>27</td>
+<td>35</td>
+</tr>
+<tr>
+<td>Low</td>
+<td>37</td>
+<td>48</td>
+</tr>
+<tr>
+<td>Info</td>
+<td>10</td>
+<td>17</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Le seul « High » (<code>_committees</code> jamais initialisé) existe déjà dans la V3 d'origine. C'est une fausse alerte : le tableau est rempli par une référence de stockage (ligne 503). Le test réel a bien tiré un jury de 3.</li>
+<li>Deux « High » de réentrance sur le rachat ont été corrigés en réécrivant la fonction.</li>
+<li>Les nouveaux « Medium » ont été lus un par un : égalités strictes avec 0, variables locales à 0 voulues, valeurs de retour ignorées volontairement, appels au module de confiance. Aucun vrai problème trouvé.</li>
+</ul>
+<h2>6. Déploiement Base Sepolia (testnet)</h2>
+<p>Conditions remplies : 0 échec, pas de « High » réel, essai complet sur une copie locale du testnet. Nouveaux contrats seulement ; l'ancien déploiement utilisé par le site n'est pas touché. Le déployeur n'a plus aucun rôle. Le Timelock 48 h est contrôlé par le Safe testnet 2 sur 3.</p>
+<table>
+<thead>
+<tr>
+<th>Contrat</th>
+<th>Adresse</th>
+<th>Bloc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>StakingV3</td>
+<td>0x81184cF6728Dc30a49806bb0910cd3570B739842</td>
+<td style="white-space:nowrap">63665543</td>
+</tr>
+<tr>
+<td>SuperionFeeDistributor</td>
+<td>0x769d47C5428DDC50B3B06FD51715A8080D204168</td>
+<td style="white-space:nowrap">63665545</td>
+</tr>
+<tr>
+<td>Timelock 48 h</td>
+<td>0x0b853CA97C741688e589344a95156711075c633E</td>
+<td style="white-space:nowrap">63665551</td>
+</tr>
+<tr>
+<td>Marché V3 (frais)</td>
+<td>0x5008803935b71E78F1b1dE154F4D5c85009995Ff</td>
+<td style="white-space:nowrap">63665553</td>
+</tr>
+<tr>
+<td>Moteur de tirage VRF</td>
+<td>0xc22A55903D7BC458714e0c2ebD79ba291A45A267</td>
+<td style="white-space:nowrap">63665553</td>
+</tr>
+<tr>
+<td>MissionTerms</td>
+<td>0xB35866bc98FCBE342dC47b6382950E90B1EB2211</td>
+<td style="white-space:nowrap">63665553</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Transaction</th>
+<th>Hash</th>
+<th>Bloc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Déploiement du module de frais</td>
+<td>0xa12f652fc34e36003ccc29f7e475a0ed716fb98e8f23715898d7c0ae3dc1d39b</td>
+<td style="white-space:nowrap">63665545</td>
+</tr>
+<tr>
+<td>Déploiement du marché</td>
+<td>0x87167417ffd1309ad7fc3ee34f819ada84535b5e5306c05241e9d0582aa38b0c</td>
+<td style="white-space:nowrap">63665553</td>
+</tr>
+<tr>
+<td>Mission A (sans contestation) : clôture</td>
+<td>0x7857443c23aef8f3017dfb1a07abac4273bf755db2b45b58ec33118d46aba17d</td>
+<td style="white-space:nowrap">63666601</td>
+</tr>
+<tr>
+<td>Mission B : contestation et demande VRF</td>
+<td>0x7e73bcf808c842b9998bd4458b09eeb966256a60d64df05084602258d2a0a732</td>
+<td style="white-space:nowrap">63666621</td>
+</tr>
+<tr>
+<td>Recharge de l'abonnement VRF</td>
+<td>0x4b891e32bb9c4f85f6bbd8b2ac7b05150d747cab710cda6a04e2d39638c759f3</td>
+<td style="white-space:nowrap">63669479</td>
+</tr>
+<tr>
+<td>Mission B : tirage du jury</td>
+<td>0xd5c015d385bd6751b03c4b3432a3dc289d496375d7e6124d83b09dd4e483e3d7</td>
+<td style="white-space:nowrap">63669531</td>
+</tr>
+<tr>
+<td>Mission B : décision</td>
+<td>0xaf194fc66f46484494a77f6a91f65134248c7b902be2c2c367e7ec52d98f216c</td>
+<td style="white-space:nowrap">63670311</td>
+</tr>
+<tr>
+<td>Mission B : clôture</td>
+<td>0x002447f12cd89b8b1b72de8cc9c2c8c2b139d3e20fd4d15d8b56a222acdc779f</td>
+<td style="white-space:nowrap">63670957</td>
+</tr>
+</tbody>
+</table>
+<p>Relecture sur la chaîne : frais 1000, entreprise 5000, vérificateurs 2500, brûlage 500, caution prestataire 2000, période 7 jours, fenêtre 12 périodes, suspension 4 périodes. Routeur et keeper vides (rachat désactivé tant que la gouvernance ne les règle pas).</p>
+<p>Résultats des deux missions de 100 SUPER : prestataire 90, entreprise 5, vérificateurs 2,5 (en réserve), stakers 2, brûlés 0,5. Le solde du module est égal à ce qu'il doit (5 SUPER pour les vérificateurs).</p>
+<p>Remarques honnêtes :</p>
+<ul>
+<li>Le premier versement VRF (0,003 ETH, comme pour le déploiement USDC) était trop faible : le tirage restait en attente. Après une recharge à 0,1 ETH, le tirage est arrivé. Le déploiement USDC du 21 novembre a reçu le même montant de 0,003 ETH : à vérifier.</li>
+<li>La mission en USDC n'a pas été jouée sur le vrai testnet : il faut d'abord autoriser l'USDC via le Safe 2 sur 3 et attendre 48 h. Elle a été jouée avec succès sur une copie locale du testnet.</li>
+<li>Coût : environ 0,107 ETH de test, dont 0,1 ETH reste dans l'abonnement VRF (transfert vers le Safe testnet demandé ; le Safe doit l'accepter).</li>
+</ul>
+<h2>7. Questions ouvertes pour Mensur</h2>
+<ol>
+<li>Stakers en USDC : la part suit la délégation des votes. Une personne qui a délégué à quelqu'un d'autre ne touche rien ; le délégué touche. Est-ce voulu ?</li>
+<li>Un vérificateur qui s'enregistre tard dans la période touche une part complète. Faut-il une part au prorata du temps ?</li>
+<li>Si un vérificateur perd une partie de sa caution dans la période, son poids n'est pas réduit. À garder ?</li>
+<li>Il faut rester inscrit pour réclamer. Un vérificateur qui part sans réclamer perd sa part. À garder ?</li>
+<li>Quand le client contestataire gagne avec une caution en USDC, les frais de vote lui sont remboursés en SUPER. À garder ou passer en USDC ?</li>
+<li>Le vrai routeur d'échange (DEX) n'existe pas encore : seul un faux routeur de test existe. Quel DEX choisir ?</li>
+<li>Qui sera le keeper, et qui met à jour le prix plancher ?</li>
+</ol>
+<h2>8. À faire vérifier par l'audit</h2>
+<ul>
+<li>Tout le module de frais et les changements du marché (non audités).</li>
+<li>Le routeur d'échange réel et le risque de prix plancher périmé.</li>
+<li>Le cas d'un USDC qui prendrait des frais sur les transferts (risque d'insolvabilité).</li>
+<li>Tout SUPER envoyé au module par erreur est brûlé au prochain rachat.</li>
+<li>Les getters BLOCKHASH_WINDOW et MIN_BOND_FLOOR ont été retirés (place limitée). Le site les lit seulement pour l'ancien déploiement.</li>
+<li>Les anciennes missions gardent leurs parts figées.</li>
+<li>Une période peut durer plus longtemps si personne n'agit.</li>
+</ul>
+<h2>9. Fichiers</h2>
+<ul>
+<li>Dossier : <code>/workspace/superion-v3-fees-local</code></li>
+<li>Différences : <code>changements-vs-v3-original.diff</code></li>
+<li>Tests : <code>test-results-full.log</code>, <code>test/fees-2026-11-26.test.js</code></li>
+<li>Slither : <code>slither-new.txt</code>, <code>slither-new.json</code></li>
+<li>Déploiement : <code>deployments/v3-fees.baseSepolia.json</code>, <code>deploy-sepolia.log</code>, <code>smoke-resumeB.log</code></li>
+<li>Essai local du testnet : <code>deployments/v3-fees.baseSepolia.DRYRUN.json</code></li>
+<li>Suivi : <code>PROGRESS.md</code></li>
+</ul></body></html>

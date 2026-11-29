@@ -1,0 +1,1878 @@
+diff --git a/contracts/fees/SuperionFeeDistributor.sol b/contracts/fees/SuperionFeeDistributor.sol
+new file mode 100644
+index 0000000..2087c10
+--- /dev/null
++++ b/contracts/fees/SuperionFeeDistributor.sol
+@@ -0,0 +1,339 @@
++// SPDX-License-Identifier: MIT
++pragma solidity ^0.8.24;
++
++import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
++import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
++import "../v2/ISuperToken.sol";
++import {MissionTerms} from "../terms/MissionTerms.sol";
++
++interface IFeeMarket {
++    function hasRole(bytes32 role, address account) external view returns (bool);
++    function verifiers(address v) external view returns (uint256 bond, uint32 duties, uint32 indexPlus1, uint256 reserved);
++    function terms() external view returns (MissionTerms);
++    function fallbackTreasury() external view returns (address);
++}
++
++interface IStakingFees {
++    function depositRewards(uint256 amount) external;
++    function getPastVotes(address account, uint256 timepoint) external view returns (uint256);
++    function getPastTotalSupply(uint256 timepoint) external view returns (uint256);
++}
++
++/// @notice Swap adapter (one per DEX). Must pull at most `amountIn` of `tokenIn` from msg.sender and send
++///         the SUPER bought to `to`. The distributor re-checks every amount by balance difference.
++interface IBuybackRouter {
++    function swapExactInToSuper(address tokenIn, uint256 amountIn, uint256 minSuperOut, address to, uint256 deadline)
++        external returns (uint256 superOut);
++}
++
++/**
++ * @title SuperionFeeDistributor (LOCAL PROTOTYPE, decisions of 26 Nov 2026, NOT AUDITED)
++ * @notice Receives the whole protocol fee of every mission paid to a provider and splits it with the
++ *         mission's FROZEN shares (MissionTerms version bound at creation):
++ *           treasury (company)  = treasuryShareBps of the fee  -> paid at once to the frozen treasury address;
++ *                                  if that transfer fails it is credited instead (withdrawTreasury), never blocking
++ *           verifiers           = verifierShareBps of the fee  -> epoch pool, ACTIVE checked-in verifiers, by bond
++ *           burn                = burnShareBps of the fee      -> SUPER: burned now; other token: buyback reserve
++ *           stakers             = the remainder (sum is always exactly 100 %)
++ *                                  SUPER: staking.depositRewards (existing accumulator)
++ *                                  other token: epoch pool, claim by stake (ERC20Votes checkpoints)
++ *         Deployed just BEFORE the marketplace, at the marketplace's predicted address; the marketplace
++ *         constructor checks `market() == address(this)` (immutable link both ways). Governance = the marketplace
++ *         DEFAULT_ADMIN_ROLE holder (Timelock), same authority as MissionTerms. No upgrade, no owner.
++ *
++ *  Epochs: variable length, advanced lazily by any write (epoch e = [start_e, start_{e+1})). Weights and
++ *  pools of an epoch can only change while it is the CURRENT epoch; claims only for PAST epochs. Hence the
++ *  denominator of a past epoch is final, and the sum of floor(pool * w / total) never exceeds the pool.
++ *
++ *  Verifier activity: a verifier must check in during the epoch (weight = current bond, must be registered
++ *  and not suspended). A juror who does not reveal (missed draw) is reported by the marketplace at settlement,
++ *  and so is every registry exit: weight for the current epoch is set to 0 and check-in is refused for
++ *  `inactivityEpochs` more epochs.
++ *  Claim requires being registered in the marketplace AT CLAIM TIME (someone who left gets nothing).
++ */
++contract SuperionFeeDistributor is ReentrancyGuard {
++    using SafeERC20 for IERC20;
++
++    uint256 internal constant BPS = 10_000;
++    uint8 public constant VERIFIERS = 0;
++    uint8 public constant STAKERS = 1;
++
++    address public immutable market;
++    ISuperToken public immutable superToken;
++    IStakingFees public immutable staking;
++
++    // ---- governance parameters (bounded)
++    uint256 public epochLength = 7 days;   // [1 hours, 30 days], applies from the next epoch
++    uint256 public claimWindow = 12;       // epochs before unclaimed leftovers may be rolled over, [2, 104]
++    uint256 public inactivityEpochs = 4;   // suspension after a missed draw, [1, 52]
++    address public keeper;                 // may run swapAndBurn (governance may also run it)
++    IBuybackRouter public router;          // address(0) = swaps disabled, reserve just accumulates
++    mapping(address => uint256) public minSuperPerUnit; // price floor: SUPER-wei per smallest token unit (1e18 scaled); 0 = swaps disabled
++
++    // ---- epochs
++    uint256 public currentEpoch;
++    uint256 public currentEnd;
++    mapping(uint256 => uint256) public epochStart;
++
++    // ---- accounting (token => amount)
++    struct Pool { uint256 amount; uint256 claimed; bool rolled; }
++    mapping(uint8 => mapping(address => mapping(uint256 => Pool))) public pools; // kind => token => epoch
++    mapping(uint8 => mapping(address => mapping(uint256 => mapping(address => bool)))) public hasClaimed;
++    mapping(uint256 => mapping(address => uint256)) public checkedIn; // epoch => verifier => weight
++    mapping(uint256 => uint256) public verifierWeight;               // epoch => total weight
++    mapping(address => uint256) public suspendedUntil;               // first epoch where check-in is allowed again
++    mapping(address => mapping(address => uint256)) public treasuryOwed; // token => treasury => amount
++    mapping(address => uint256) public burnReserve;                  // non-SUPER token => amount
++    /// Sum of everything this contract owes in `token` (pools not yet claimed or rolled + treasury credits + reserve).
++    mapping(address => uint256) public liabilities;
++
++    event FeeDistributed(uint256 indexed jobId, address indexed token, uint256 fee, uint256 toTreasury, uint256 toVerifiers, uint256 toStakers, uint256 toBurn, uint256 epoch);
++    event TreasuryPaid(uint256 indexed jobId, address indexed treasury, uint256 amount);
++    event TreasuryCredited(uint256 indexed jobId, address indexed treasury, uint256 amount);
++    event TreasuryWithdrawn(address indexed token, address indexed treasury, uint256 amount);
++    event CheckedIn(address indexed verifier, uint256 indexed epoch, uint256 weight);
++    event VerifierSuspended(address indexed verifier, uint256 indexed epoch, uint256 until);
++    event Claimed(uint8 indexed kind, address indexed token, uint256 indexed epoch, address account, uint256 amount);
++    event RolledOver(uint8 indexed kind, address indexed token, uint256 indexed fromEpoch, uint256 toEpoch, uint256 amount);
++    event BurnReserveAdded(address indexed token, uint256 amount);
++    event BoughtBackAndBurned(address indexed token, uint256 amountIn, uint256 superBurned);
++    event Burned(uint256 amount);
++    event EpochAdvanced(uint256 indexed epoch, uint256 start);
++    event ParamsSet(uint256 epochLength, uint256 claimWindow, uint256 inactivityEpochs);
++    event BuybackConfigSet(address keeper, address router);
++    event MinSuperPerUnitSet(address indexed token, uint256 value);
++
++    error OnlyMarket();
++    error NotAllowed();
++    error InvalidParams();
++    error TooEarly();
++    error NothingToClaim();
++    error Slippage();
++    error Expired();
++
++    modifier onlyMarket() { if (msg.sender != market) revert OnlyMarket(); _; }
++    modifier onlyAdmin() { if (!IFeeMarket(market).hasRole(bytes32(0), msg.sender)) revert NotAllowed(); _; }
++
++    constructor(address _market, address _superToken, address _staking) {
++        if (_market == address(0) || _superToken == address(0) || _staking == address(0)) revert InvalidParams();
++        market = _market;
++        superToken = ISuperToken(_superToken);
++        staking = IStakingFees(_staking);
++        epochStart[0] = block.timestamp;
++        currentEnd = block.timestamp + epochLength;
++    }
++
++    // ------------------------------------------------------------------ epochs
++    /// @dev One step only: after a long idle period the epoch simply lasted longer. No loop.
++    function _advance() internal returns (uint256 e) {
++        e = currentEpoch;
++        if (block.timestamp >= currentEnd) {
++            e += 1;
++            currentEpoch = e;
++            epochStart[e] = block.timestamp;
++            currentEnd = block.timestamp + epochLength;
++            emit EpochAdvanced(e, block.timestamp);
++        }
++    }
++
++    function poke() external returns (uint256) { return _advance(); }
++
++    // ------------------------------------------------------------------ inflows (marketplace only)
++    /// @notice Called by the marketplace right after transferring exactly `fee` of `token` here.
++    function distribute(uint256 jobId, address token, uint256 fee, address treasury)
++        external onlyMarket nonReentrant returns (uint256 burned, uint256 toStakers)
++    {
++        uint256 e = _advance();
++        MissionTerms.Params memory p = IFeeMarket(market).terms().termsOf(jobId);
++        // Previous V3 rule kept: zero frozen treasury => SUPER share to stakers; other token => fallbackTreasury (admin).
++        if (treasury == address(0) && token != address(superToken)) treasury = IFeeMarket(market).fallbackTreasury();
++        uint256 toT = treasury == address(0) ? 0 : (fee * p.treasuryShareBps) / BPS;
++        uint256 toV = (fee * p.verifierShareBps) / BPS;
++        uint256 toB = (fee * p.burnShareBps) / BPS;
++        uint256 toS = fee - toT - toV - toB; // remainder (incl. rounding dust and a zero-treasury share) to stakers
++        uint256 owed = toV;
++        if (toV > 0) pools[VERIFIERS][token][e].amount += toV;
++        // Push first (previous behaviour); a reverting/blacklisted treasury only turns it into a credit.
++        if (toT > 0) {
++            if (IERC20(token).trySafeTransfer(treasury, toT)) emit TreasuryPaid(jobId, treasury, toT);
++            else { treasuryOwed[token][treasury] += toT; owed += toT; emit TreasuryCredited(jobId, treasury, toT); }
++        }
++        if (token == address(superToken)) {
++            liabilities[token] += owed;
++            _burnSuper(toB);
++            if (toS > 0) {
++                IERC20(token).forceApprove(address(staking), toS);
++                staking.depositRewards(toS);
++            }
++        } else {
++            if (toB > 0) burnReserve[token] += toB;
++            if (toS > 0) pools[STAKERS][token][e].amount += toS;
++            liabilities[token] += owed + toB + toS;
++        }
++        emit FeeDistributed(jobId, token, fee, toT, toV, toS, toB, e);
++        return (token == address(superToken) ? toB : 0, toS);
++    }
++
++    /// @notice Payment-token amounts the marketplace would otherwise burn (dispute bond leftovers).
++    function addBurnReserve(address token, uint256 amount) external onlyMarket {
++        if (token == address(superToken)) revert InvalidParams();
++        burnReserve[token] += amount;
++        liabilities[token] += amount;
++        emit BurnReserveAdded(token, amount);
++    }
++
++    /// @notice Called by the marketplace for every juror who did not reveal (missed draw, at settlement) and for
++    ///         every registry exit. Never reverts for the market. Current-epoch weight -> 0 and no check-in before
++    ///         epoch e + 1 + inactivityEpochs (so "exit, keep the capital elsewhere, come back to claim" does not pay).
++    function onVerifierInactive(address v) external onlyMarket {
++        uint256 e = _advance();
++        uint256 w = checkedIn[e][v];
++        if (w > 0) { checkedIn[e][v] = 0; verifierWeight[e] -= w; }
++        uint256 until = e + 1 + inactivityEpochs;
++        suspendedUntil[v] = until;
++        emit VerifierSuspended(v, e, until);
++    }
++
++    // ------------------------------------------------------------------ verifiers
++    function checkIn() external nonReentrant returns (uint256 weight) {
++        uint256 e = _advance();
++        if (suspendedUntil[msg.sender] > e) revert NotAllowed();
++        (uint256 bond,, uint32 idx,) = IFeeMarket(market).verifiers(msg.sender);
++        if (idx == 0 || bond == 0) revert NotAllowed();
++        uint256 old = checkedIn[e][msg.sender];
++        checkedIn[e][msg.sender] = bond;
++        verifierWeight[e] = verifierWeight[e] - old + bond;
++        emit CheckedIn(msg.sender, e, bond);
++        return bond;
++    }
++
++    function verifierClaimable(address token, uint256 e, address v) public view returns (uint256) {
++        Pool storage pl = pools[VERIFIERS][token][e];
++        uint256 tw = verifierWeight[e];
++        if (e >= currentEpoch || pl.rolled || hasClaimed[VERIFIERS][token][e][v] || tw == 0) return 0;
++        (, , uint32 idx,) = IFeeMarket(market).verifiers(v);
++        if (idx == 0) return 0;
++        return (pl.amount * checkedIn[e][v]) / tw;
++    }
++
++    // ------------------------------------------------------------------ stakers (non-SUPER tokens)
++    function _stakerSnapshot(uint256 e) internal view returns (uint256 tStart, uint256 tEnd) {
++        tStart = epochStart[e];
++        tEnd = epochStart[e + 1] - 1;
++    }
++
++    /// @dev Weight = min(votes at epoch start, votes at epoch end): must have staked during the WHOLE epoch.
++    ///      Sum of weights <= sum of votes at start <= total supply at start = denominator.
++    function stakerClaimable(address token, uint256 e, address account) public view returns (uint256) {
++        Pool storage pl = pools[STAKERS][token][e];
++        if (e >= currentEpoch || pl.rolled || hasClaimed[STAKERS][token][e][account] || pl.amount == 0) return 0;
++        (uint256 tS, uint256 tE) = _stakerSnapshot(e);
++        uint256 total = staking.getPastTotalSupply(tS);
++        if (total == 0) return 0;
++        uint256 a = staking.getPastVotes(account, tS);
++        uint256 b = staking.getPastVotes(account, tE);
++        return (pl.amount * (a < b ? a : b)) / total;
++    }
++
++    // ------------------------------------------------------------------ claims (pull)
++    function claim(uint8 kind, address token, uint256 e) external nonReentrant returns (uint256 amount) {
++        _advance();
++        if (kind > STAKERS || (kind == STAKERS && token == address(superToken))) revert InvalidParams();
++        amount = kind == VERIFIERS ? verifierClaimable(token, e, msg.sender) : stakerClaimable(token, e, msg.sender);
++        if (amount == 0) revert NothingToClaim();
++        hasClaimed[kind][token][e][msg.sender] = true;
++        pools[kind][token][e].claimed += amount;
++        liabilities[token] -= amount;
++        IERC20(token).safeTransfer(msg.sender, amount);
++        emit Claimed(kind, token, e, msg.sender, amount);
++    }
++
++    /// @notice Permissionless: moves what is left of a past epoch pool into the current epoch pool, when nobody
++    ///         can claim it (no weight) or after the claim window. Claims for that epoch then stop.
++    function rollover(uint8 kind, address token, uint256 e) external nonReentrant returns (uint256 left) {
++        uint256 cur = _advance();
++        if (kind > STAKERS) revert InvalidParams();
++        Pool storage pl = pools[kind][token][e];
++        if (e >= cur || pl.rolled) revert TooEarly();
++        bool noWeight;
++        if (kind == VERIFIERS) noWeight = verifierWeight[e] == 0;
++        else { (uint256 tS,) = _stakerSnapshot(e); noWeight = staking.getPastTotalSupply(tS) == 0; }
++        if (!noWeight && cur <= e + claimWindow) revert TooEarly();
++        pl.rolled = true;
++        left = pl.amount - pl.claimed;
++        pools[kind][token][cur].amount += left;
++        emit RolledOver(kind, token, e, cur, left);
++    }
++
++    /// @notice Permissionless: pays a treasury its credited share (pull pattern: a reverting treasury cannot block missions).
++    function withdrawTreasury(address token, address treasury) external nonReentrant returns (uint256 amount) {
++        amount = treasuryOwed[token][treasury];
++        if (amount == 0) revert NothingToClaim();
++        treasuryOwed[token][treasury] = 0;
++        liabilities[token] -= amount;
++        IERC20(token).safeTransfer(treasury, amount);
++        emit TreasuryWithdrawn(token, treasury, amount);
++    }
++
++    // ------------------------------------------------------------------ buyback and burn
++    /// @notice Keeper/governance only. Sells `amountIn` of the reserve for SUPER and burns ALL SUPER received.
++    ///         Protections: caller minimum, governance price floor, deadline, exact allowance (the router can
++    ///         never take more than amountIn), allowance reset, nonReentrant, and no balance read before the
++    ///         external call: at rest this contract's SUPER balance equals liabilities[SUPER] (tested invariant),
++    ///         so everything above it after the swap is what was received. With no router or no floor, nothing can be sold.
++    function swapAndBurn(address token, uint256 amountIn, uint256 minSuperOut, uint256 deadline)
++        external nonReentrant returns (uint256 burned)
++    {
++        if (msg.sender != keeper && !IFeeMarket(market).hasRole(bytes32(0), msg.sender)) revert NotAllowed();
++        IBuybackRouter r = router;
++        uint256 floorRate = minSuperPerUnit[token];
++        if (address(r) == address(0) || floorRate == 0 || token == address(superToken)) revert InvalidParams();
++        if (block.timestamp > deadline) revert Expired();
++        if (amountIn == 0 || amountIn > burnReserve[token]) revert InvalidParams();
++        uint256 floorOut = (amountIn * floorRate) / 1e18;
++        if (minSuperOut < floorOut) minSuperOut = floorOut;
++
++        burnReserve[token] -= amountIn;
++        liabilities[token] -= amountIn;
++        IERC20(token).forceApprove(address(r), amountIn);
++        r.swapExactInToSuper(token, amountIn, minSuperOut, address(this), deadline);
++        uint256 unspent = IERC20(token).allowance(address(this), address(r));
++        IERC20(token).forceApprove(address(r), 0);
++        if (unspent > 0) { burnReserve[token] += unspent; liabilities[token] += unspent; }
++        burned = IERC20(address(superToken)).balanceOf(address(this)) - liabilities[address(superToken)];
++        if (burned < minSuperOut || burned == 0) revert Slippage();
++        _burnSuper(burned);
++        emit BoughtBackAndBurned(token, amountIn - unspent, burned);
++    }
++
++    function _burnSuper(uint256 amount) internal {
++        if (amount > 0) {
++            superToken.burn(amount);
++            emit Burned(amount);
++        }
++    }
++
++    // ------------------------------------------------------------------ governance (bounded)
++    function setParams(uint256 _epochLength, uint256 _claimWindow, uint256 _inactivityEpochs) external onlyAdmin {
++        if (_epochLength < 1 hours || _epochLength > 30 days) revert InvalidParams();
++        if (_claimWindow < 2 || _claimWindow > 104) revert InvalidParams();
++        if (_inactivityEpochs < 1 || _inactivityEpochs > 52) revert InvalidParams();
++        epochLength = _epochLength;
++        claimWindow = _claimWindow;
++        inactivityEpochs = _inactivityEpochs;
++        emit ParamsSet(_epochLength, _claimWindow, _inactivityEpochs);
++    }
++
++    function setBuyback(address _keeper, address _router) external onlyAdmin {
++        if (_router != address(0) && _router.code.length == 0) revert InvalidParams();
++        keeper = _keeper;
++        router = IBuybackRouter(_router);
++        emit BuybackConfigSet(_keeper, _router);
++    }
++
++    function setMinSuperPerUnit(address token, uint256 value) external onlyAdmin {
++        if (token == address(superToken)) revert InvalidParams();
++        minSuperPerUnit[token] = value;
++        emit MinSuperPerUnitSet(token, value);
++    }
++}
+diff --git a/contracts/terms/MissionTerms.sol b/contracts/terms/MissionTerms.sol
+index 94464c3..b5ef3bd 100644
+--- a/contracts/terms/MissionTerms.sol
++++ b/contracts/terms/MissionTerms.sol
+@@ -36,11 +36,13 @@ contract MissionTerms {
+         uint256 maxPenalty;
+         uint256 minVoteFee;
+         uint256 maxVoteFee;
++        uint16 verifierShareBps;   // FEES-2026-11-26: share of fee to ACTIVE verifiers (<= MAX_VERIFIER_SHARE_BPS); stakers get the remainder
+     }
+ 
+     uint256 internal constant BPS = 10_000;
+     uint256 internal constant MAX_FEE_BPS = 1_000;
+     uint256 internal constant MAX_TREASURY_SHARE_BPS = 5_000;
++    uint256 internal constant MAX_VERIFIER_SHARE_BPS = 5_000;
+     uint256 internal constant MAX_COMMITTEE = 15;
+     uint256 internal constant MIN_BOND_FLOOR = 1 ether / 1000;
+ 
+@@ -155,7 +157,9 @@ contract MissionTerms {
+     function _push(Params memory p) internal {
+         if (p.feeBps > MAX_FEE_BPS) revert InvalidParams();
+         if (p.treasuryShareBps > MAX_TREASURY_SHARE_BPS) revert InvalidParams();
+-        if (uint256(p.burnShareBps) + p.treasuryShareBps > BPS) revert InvalidParams();
++        if (p.verifierShareBps > MAX_VERIFIER_SHARE_BPS) revert InvalidParams();
++        // treasury + verifiers + burn <= 100 %; stakers receive the exact remainder, so the split always sums to 100 %.
++        if (uint256(p.burnShareBps) + p.treasuryShareBps + p.verifierShareBps > BPS) revert InvalidParams();
+         if (p.challengePeriod < 1 minutes) revert InvalidParams();
+         if (p.challengePeriod > 30 days) revert InvalidParams();
+         if (p.voteCommitWindow < 1 minutes) revert InvalidParams();
+diff --git a/contracts/test/FeesMocks.sol b/contracts/test/FeesMocks.sol
+new file mode 100644
+index 0000000..4d50750
+--- /dev/null
++++ b/contracts/test/FeesMocks.sol
+@@ -0,0 +1,83 @@
++// SPDX-License-Identifier: MIT
++pragma solidity ^0.8.24;
++
++import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
++import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
++
++/// @dev TEST ONLY: 6-decimal USDC-like token with a blacklist (like Circle USDC) to test reverting transfers.
++contract MockBlacklistUSDC is ERC20 {
++    mapping(address => bool) public blacklisted;
++    constructor() ERC20("USD Coin (blacklist mock)", "USDCb") {}
++    function decimals() public pure override returns (uint8) { return 6; }
++    function mint(address to, uint256 amount) external { _mint(to, amount); }
++    function setBlacklisted(address a, bool b) external { blacklisted[a] = b; }
++    function _update(address from, address to, uint256 value) internal override {
++        require(!blacklisted[from] && !blacklisted[to], "blacklisted");
++        super._update(from, to, value);
++    }
++}
++
++/// @dev TEST ONLY: 6-decimal token that calls an arbitrary target on every transfer (reentrancy probe).
++///      The callback result is recorded; the transfer itself never fails because of it.
++contract MockHookToken is ERC20 {
++    address public hookTarget;
++    bytes public hookData;
++    bool public lastHookOk;
++    bytes public lastHookRet;
++    uint256 public hookCalls;
++    bool private _inHook;
++    constructor() ERC20("Hook Token", "HOOK") {}
++    function decimals() public pure override returns (uint8) { return 6; }
++    function mint(address to, uint256 amount) external { _mint(to, amount); }
++    function setHook(address target, bytes calldata data) external { hookTarget = target; hookData = data; }
++    function _update(address from, address to, uint256 value) internal override {
++        super._update(from, to, value);
++        if (hookTarget != address(0) && !_inHook && from != address(0) && to != address(0)) {
++            _inHook = true;
++            (bool ok, bytes memory ret) = hookTarget.call(hookData);
++            lastHookOk = ok;
++            lastHookRet = ret;
++            hookCalls += 1;
++            _inHook = false;
++        }
++    }
++}
++
++interface IDistributorLike {
++    function swapAndBurn(address token, uint256 amountIn, uint256 minSuperOut, uint256 deadline) external returns (uint256);
++    function claim(uint8 kind, address token, uint256 e) external returns (uint256);
++}
++
++/// @dev TEST ONLY: swap adapter that "sells" tokenIn for pre-funded SUPER at a fixed rate (SUPER-wei per token
++///      unit, 1e18-scaled). Modes simulate a bad market (less SUPER), a partial fill, an over-pull, and reentrancy.
++contract MockBuybackRouter {
++    IERC20 public immutable superToken;
++    uint256 public rate;            // SUPER-wei out per token unit, scaled 1e18
++    uint256 public pullBps = 10_000; // share of amountIn actually pulled
++    bool public ignoreMinOut;       // a broken router that does not enforce minOut itself
++    bool public reenter;
++    bool public tryPullMore;
++    bool public lastReenterOk;
++    constructor(IERC20 _super, uint256 _rate) { superToken = _super; rate = _rate; }
++    function setRate(uint256 r) external { rate = r; }
++    function setPullBps(uint256 b) external { pullBps = b; }
++    function setIgnoreMinOut(bool b) external { ignoreMinOut = b; }
++    function setReenter(bool b) external { reenter = b; }
++    function setTryPullMore(bool b) external { tryPullMore = b; }
++    function swapExactInToSuper(address tokenIn, uint256 amountIn, uint256 minSuperOut, address to, uint256 deadline)
++        external returns (uint256 out)
++    {
++        require(block.timestamp <= deadline, "deadline");
++        if (reenter) {
++            (bool ok,) = msg.sender.call(abi.encodeCall(IDistributorLike.swapAndBurn, (tokenIn, 1, 0, deadline)));
++            lastReenterOk = ok;
++            require(!ok, "reentrancy was possible");
++        }
++        uint256 pull = (amountIn * pullBps) / 10_000;
++        if (tryPullMore) pull = amountIn + 1; // must fail: allowance is exactly amountIn
++        IERC20(tokenIn).transferFrom(msg.sender, address(this), pull);
++        out = (pull * rate) / 1e18;
++        if (!ignoreMinOut) require(out >= minSuperOut, "router minOut");
++        superToken.transfer(to, out);
++    }
++}
+diff --git a/contracts/v3/SuperionJobMarketplaceV3.sol b/contracts/v3/SuperionJobMarketplaceV3.sol
+index 1ffc2d8..a7ab742 100644
+--- a/contracts/v3/SuperionJobMarketplaceV3.sol
++++ b/contracts/v3/SuperionJobMarketplaceV3.sol
+@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
+ import "../v2/ISuperToken.sol";
+ import {FrozenVrfDraw} from "../vrf/FrozenVrfDraw.sol";
+ import {MissionTerms} from "../terms/MissionTerms.sol";
++import {SuperionFeeDistributor} from "../fees/SuperionFeeDistributor.sol";
+ 
+ interface IStakingV3 {
+     function availableStake(address user) external view returns (uint256);
+@@ -40,6 +41,9 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+     FrozenVrfDraw public immutable drawEngine;
+     /// Rule history; each mission is bound to the version current at its creation.
+     MissionTerms public immutable terms;
++    /// FEES-2026-11-26: fee split, verifier/staker reward pools and buyback-and-burn reserve. Separate contract
++    /// (EIP-170/EIP-3860 size limits), deployed just before this one for this exact address; immutable link.
++    SuperionFeeDistributor public immutable feeDistributor;
+ 
+     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+     bytes32 public constant ARBITER_ROLE = keccak256("ARBITER_ROLE");
+@@ -50,8 +54,8 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+     uint256 public constant MAX_VERIFIERS = 200;
+     uint256 public constant MAX_COMMITTEE = 15;
+     uint256 public constant MAX_JOB_DURATION = 365 days;
+-    uint256 public constant MIN_BOND_FLOOR = 1 ether / 1000;
+-    uint256 public constant BLOCKHASH_WINDOW = 256; // Deprecated ABI constant; no active blockhash RNG.
++    // FEES-2026-11-26: duplicate MIN_BOND_FLOOR getter removed (EIP-170); the enforced floor is in MissionTerms (1e15).
++    // FEES-2026-11-26: deprecated BLOCKHASH_WINDOW getter (value 256, never used) removed to stay under EIP-170.
+ 
+     ISuperToken public immutable superToken;
+     IStakingV3 public immutable staking;
+@@ -86,7 +90,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         uint8 round;         // 0 = first committee, 1 = appeal
+         Phase phase;
+         bool outcomeValid;   // round-0 majority result (when Decided)
+-        uint64 entropyBlock; // Deprecated compatibility metadata; NEVER used for randomness.
++        uint64 entropyBlock; // Deprecated compatibility metadata; NEVER used for randomness. FEES-2026-11-26: no longer written (always 0; events still carry block.number).
+         uint64 appealDeadline;
+         bytes32 salt;
+         uint256 bond;
+@@ -144,6 +148,10 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+     // pause/unpause flip the representation using timestamp - anchor.
+     uint256 private _clockAnchor;
+     mapping(uint256 => uint256) private _protectedDeadline;
++    /// FEES-2026-11-26: 0 = dispute bonds in SUPER (challengeJob). Otherwise (challengeJobInPaymentToken) the bond,
++    /// appeal bond and vote fees of this dispute are in the job's payment token and this is the job's frozen
++    /// SUPER-per-unit rate (1 on a SUPER job, which is then identical to challengeJob).
++    mapping(uint256 => uint256) public bondRate;
+ 
+     event TreasuryUpdated(address indexed treasury);
+     event JobCreated(uint256 indexed jobId, address indexed creator, uint256 budget, uint16 feeBps, string jobURI);
+@@ -188,10 +196,12 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+     error StakeReserved();
+     error TokenNotAllowed();
+ 
+-    constructor(address _superToken, address _staking, address admin, address pauser, address arbiter, address _treasury, MissionTerms.Params memory p, FrozenVrfDraw.Config memory vrf) {
++    constructor(address _superToken, address _staking, address admin, address pauser, address arbiter, address _treasury, MissionTerms.Params memory p, FrozenVrfDraw.Config memory vrf, SuperionFeeDistributor _feeDistributor) {
+         drawEngine = new FrozenVrfDraw(vrf);
+         terms = new MissionTerms(p);
+         if (_superToken == address(0) || _staking == address(0) || admin == address(0)) revert InvalidParams();
++        if (_feeDistributor.market() != address(this) || address(_feeDistributor.superToken()) != _superToken || address(_feeDistributor.staking()) != _staking) revert InvalidParams();
++        feeDistributor = _feeDistributor;
+         superToken = ISuperToken(_superToken);
+         staking = IStakingV3(_staking);
+         fallbackTreasury = admin;
+@@ -299,6 +309,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+             v.bond = 0;
+             staking.unlock(msg.sender, released);
+         }
++        feeDistributor.onVerifierInactive(msg.sender); // FEES-2026-11-26: leaving forfeits the current verifier-fee epoch (after all state changes)
+         emit VerifierExited(msg.sender, released);
+     }
+ 
+@@ -421,6 +432,16 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+     /// @param seedCommit any non-zero salt chosen by the challenger (kept for interface compatibility;
+     ///        no reveal is needed any more). One challenge per job.
+     function challengeJob(uint256 jobId, bytes32 seedCommit) external nonReentrant whenNotPaused {
++        _challenge(jobId, seedCommit, false);
++    }
++
++    /// FEES-2026-11-26: same as challengeJob, but the bond (and later the appeal bond and the vote fees of
++    /// this dispute) is paid in the job's payment token (e.g. USDC). Verifier deposits and penalties stay SUPER.
++    function challengeJobInPaymentToken(uint256 jobId, bytes32 seedCommit) external nonReentrant whenNotPaused {
++        _challenge(jobId, seedCommit, true);
++    }
++
++    function _challenge(uint256 jobId, bytes32 seedCommit, bool inToken) internal {
+         Job storage j = jobs[jobId];
+         Dispute storage d = disputes[jobId];
+         if (j.status != Status.Completed || d.challenger != address(0)) revert InvalidState();
+@@ -431,7 +452,15 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         // The existing protected Draw window / arbitration route handles shortages.
+ 
+         (uint256 bond, uint256 penalty, uint256 voteFee, uint16 sv, uint16 sc) = terms.filing(jobId, jobSuperBudget[jobId]);
+-        IERC20(address(superToken)).safeTransferFrom(msg.sender, address(this), bond);
++        address bt = address(superToken);
++        if (inToken) {
++            bt = jobPaymentToken[jobId]; // on a SUPER job: r == 1, identical to challengeJob
++            uint256 r = jobSuperBudget[jobId] / j.budget; // exact: jobSuperBudget = budget * superPerUnit (frozen at creation)
++            bondRate[jobId] = r;
++            bond = (bond + r - 1) / r; // round UP: the bond never covers less than the SUPER rule
++            voteFee = voteFee / r;     // round DOWN: bond >= voteFee * committeeSize still holds
++        }
++        IERC20(bt).safeTransferFrom(msg.sender, address(this), bond);
+ 
+         d.challenger = msg.sender;
+         d.bond = bond;
+@@ -440,7 +469,6 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         d.salt = seedCommit;
+         d.slashVerifierBps = sv;
+         d.slashChallengerBps = sc;
+-        d.entropyBlock = uint64(block.number);
+         d.phase = Phase.Draw;
+         j.status = Status.Disputed;
+         emit JobChallenged(jobId, msg.sender, bond, seedCommit, block.number);
+@@ -591,12 +619,11 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         // An appeal may be filed even without enough fresh, disjoint jurors.
+         // Appeal bond arithmetic unchanged; inputs are the mission's bound rules.
+         uint256 ab = terms.appealBond(jobId, d.bond, d.voteFee);
+-        IERC20(address(superToken)).safeTransferFrom(msg.sender, address(this), ab);
++        IERC20(_bondToken(jobId)).safeTransferFrom(msg.sender, address(this), ab);
+         d.appellant = msg.sender;
+         d.appealBond = ab;
+         d.round = 1;
+         d.phase = Phase.Draw;
+-        d.entropyBlock = uint64(block.number);
+         emit Appealed(jobId, msg.sender, ab, block.number);
+         _openDraw(jobId, d);
+     }
+@@ -648,7 +675,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+ 
+     // ------------------------------------------------------------------ settlement internals
+     /// Pays the equal vote fee to every revealer of `round` out of `pot`; penalizes non-revealers.
+-    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty)
++    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty, address bt)
+         internal returns (uint256 potLeft, uint256 toBurn)
+     {
+         address[] storage committee = _committees[jobId][round];
+@@ -662,11 +689,12 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+                 uint256 pay = fee < potLeft ? fee : potLeft;
+                 if (pay > 0) {
+                     potLeft -= pay;
+-                    IERC20(address(superToken)).safeTransfer(v, pay);
++                    IERC20(bt).safeTransfer(v, pay);
+                     emit VerifierFeePaid(jobId, v, pay);
+                 }
+             } else {
+                 toBurn += _penalize(jobId, v, penalty);
++                feeDistributor.onVerifierInactive(v); // FEES-2026-11-26: missed draw => no share of the verifiers' fee pool for a while
+             }
+         }
+     }
+@@ -676,13 +704,13 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         for (uint256 i = 0; i < committee.length; ++i) if (memberVote[jobId][committee[i]] == vote) ++n;
+     }
+ 
+-    function _payWinners(uint256 jobId, uint256 round, uint8 vote, uint256 pool, uint256 winners) internal returns (uint256 dust) {
++    function _payWinners(uint256 jobId, uint256 round, uint8 vote, uint256 pool, uint256 winners, address tok) internal returns (uint256 dust) {
+         if (pool == 0) return 0;
+         address[] storage committee = _committees[jobId][round];
+         uint256 share = pool / winners;
+         for (uint256 i = 0; i < committee.length; ++i) {
+             address v = committee[i];
+-            if (memberVote[jobId][v] == vote) IERC20(address(superToken)).safeTransfer(v, share);
++            if (memberVote[jobId][v] == vote) IERC20(tok).safeTransfer(v, share);
+         }
+         return pool - share * winners;
+     }
+@@ -693,18 +721,20 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         drawEngine.close(jobId,d.round);
+         uint256 dr = d.round; // deciding round
+         uint8 win = providerValid ? 3 : 4;
+-        uint256 toBurn;
++        uint256 toBurn;   // SUPER
++        uint256 tokBurn;  // bond token (SUPER or payment token) that would otherwise be burned
+         uint256 burnPart;
++        address bt = _bondToken(jobId);
+ 
+         uint256 bondLeft;
+-        (bondLeft, burnPart) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty);
++        (bondLeft, burnPart) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty, bt);
+         toBurn += burnPart;
+         uint256 feesFromBond = d.bond - bondLeft;
+         d.bond = 0;
+ 
+         uint256 appealLeft;
+         if (dr == 1) {
+-            (appealLeft, burnPart) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty);
++            (appealLeft, burnPart) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty, bt);
+             toBurn += burnPart;
+             d.appealBond = 0;
+             if (providerValid != d.outcomeValid) {
+@@ -718,7 +748,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+                         if (memberVote[jobId][c0[i]] == wrong) toBurn += _penalize(jobId, c0[i], d.penalty);
+                     }
+                 }
+-                if (appealLeft > 0) IERC20(address(superToken)).safeTransfer(d.appellant, appealLeft);
++                if (appealLeft > 0) IERC20(bt).safeTransfer(d.appellant, appealLeft);
+                 appealLeft = 0;
+             }
+         }
+@@ -726,41 +756,51 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         uint256 winners = _countVotes(jobId, dr, win);
+         // upheld appeal: appeal bond remainder rewards the appeal majority (burned if none)
+         if (appealLeft > 0) {
+-            if (winners > 0) toBurn += _payWinners(jobId, 1, win, appealLeft, winners);
+-            else toBurn += appealLeft;
++            if (winners > 0) tokBurn += _payWinners(jobId, 1, win, appealLeft, winners, bt);
++            else tokBurn += appealLeft;
+         }
+ 
+         if (providerValid) {
+             // challenger lost: bond remainder = coherence reward for the deciding majority
+-            if (winners > 0) toBurn += _payWinners(jobId, dr, win, bondLeft, winners);
+-            else if (bondLeft > 0) IERC20(address(superToken)).safeTransfer(j.provider, bondLeft);
++            if (winners > 0) tokBurn += _payWinners(jobId, dr, win, bondLeft, winners, bt);
++            else if (bondLeft > 0) IERC20(bt).safeTransfer(j.provider, bondLeft);
+             emit DisputeResolved(jobId, true, byArbiter);
+             _payProvider(jobId, j);
+         } else {
+-            toBurn += _slashAndReimburse(jobId, j, d, bondLeft, feesFromBond, winners, win);
++            toBurn += _slashAndReimburse(jobId, j, d, bondLeft, feesFromBond, winners, win, bt);
+             emit DisputeResolved(jobId, false, byArbiter);
+             _refundCreator(jobId, j);
+         }
++        // FEES-2026-11-26: payment-token amounts cannot be burned as SUPER: they go to the buyback-and-burn reserve.
++        if (bt == address(superToken)) toBurn += tokBurn;
++        else if (tokBurn > 0) {
++            IERC20(bt).safeTransfer(address(feeDistributor), tokBurn);
++            feeDistributor.addBurnReserve(bt, tokBurn);
++        }
+         _burn(toBurn);
+     }
+ 
+-    function _slashAndReimburse(uint256 jobId, Job storage j, Dispute storage d, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win)
++    function _slashAndReimburse(uint256 jobId, Job storage j, Dispute storage d, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
+         internal returns (uint256 burnedSlash)
+     {
+-        uint256 toChallenger = bondLeft;
++        uint256 toChallenger; // SUPER
+         uint256 slashAmt = j.lockedStake;
+         j.lockedStake = 0;
+         if (slashAmt > 0) {
+             staking.slash(j.provider, slashAmt);
++            // FEES-2026-11-26: vote fees paid from a payment-token bond are reimbursed in SUPER at the job's frozen rate.
++            uint256 r = bondRate[jobId];
++            if (r != 0) feesFromBond *= r;
+             uint256 reimb = feesFromBond < slashAmt ? feesFromBond : slashAmt;
+             uint256 rest = slashAmt - reimb;
+             uint256 cShare = (rest * d.slashChallengerBps) / BPS;
+             uint256 vShare = winners > 0 ? (rest * d.slashVerifierBps) / BPS : 0;
+             burnedSlash = rest - cShare - vShare;
+             toChallenger += reimb + cShare;
+-            if (vShare > 0) burnedSlash += _payWinners(jobId, d.round, win, vShare, winners);
++            if (vShare > 0) burnedSlash += _payWinners(jobId, d.round, win, vShare, winners, address(superToken));
+             emit ProviderSlashed(jobId, j.provider, slashAmt, burnedSlash);
+         }
++        if (bondLeft > 0) IERC20(bt).safeTransfer(d.challenger, bondLeft); // bond remainder, in the bond token
+         if (toChallenger > 0) IERC20(address(superToken)).safeTransfer(d.challenger, toChallenger);
+     }
+ 
+@@ -785,25 +825,14 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+ 
+         address pt = jobPaymentToken[jobId];
+         address t = j.treasury;
+-        bool isSuper = pt == address(superToken);
+         uint256 fee = (budget * j.feeBps) / BPS;
+-        uint256 burned = isSuper ? (fee * j.burnShareBps) / BPS : 0;
+-        if (!isSuper && t == address(0)) t = fallbackTreasury;
+-        uint256 toTreasury = t == address(0) ? 0 : (isSuper ? (fee * j.treasuryShareBps) / BPS : fee);
+-        uint256 toStakers = isSuper ? fee - burned - toTreasury : 0;
+-        uint256 payout = budget - fee;
+-
+-        IERC20(pt).safeTransfer(j.provider, payout);
+-        _burn(burned);
+-        if (toTreasury > 0) {
+-            IERC20(pt).safeTransfer(t, toTreasury);
+-            emit TreasuryPaid(jobId, t, toTreasury);
+-        }
+-        if (toStakers > 0) {
+-            IERC20(address(superToken)).forceApprove(address(staking), toStakers);
+-            staking.depositRewards(toStakers);
+-        }
+-        emit JobFinalized(jobId, j.provider, payout, fee, burned, toStakers);
++        // FEES-2026-11-26: the whole fee goes to the module, which splits it with the mission's frozen shares
++        // (company / active verifiers / stakers / burn). burned = SUPER burned now; toStakers = stakers' share.
++        // The module applies the previous zero-treasury rule (SUPER: to stakers; other token: fallbackTreasury).
++        IERC20(pt).safeTransfer(j.provider, budget - fee);
++        IERC20(pt).safeTransfer(address(feeDistributor), fee); // a 0 fee is a no-op transfer and a no-op split
++        (uint256 burned, uint256 toStakers) = feeDistributor.distribute(jobId, pt, fee, t);
++        emit JobFinalized(jobId, j.provider, budget - fee, fee, burned, toStakers);
+     }
+ 
+     function _unlockProvider(Job storage j) internal {
+@@ -822,6 +851,10 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
+         emit JobRefunded(jobId, j.creator, amount);
+     }
+ 
++    function _bondToken(uint256 jobId) internal view returns (address) {
++        return bondRate[jobId] == 0 ? address(superToken) : jobPaymentToken[jobId];
++    }
++
+     function _burn(uint256 amount) internal {
+         if (amount > 0) {
+             superToken.burn(amount);
+diff --git a/hardhat.sepolia-fees.cjs b/hardhat.sepolia-fees.cjs
+new file mode 100644
+index 0000000..d8ab3a9
+--- /dev/null
++++ b/hardhat.sepolia-fees.cjs
+@@ -0,0 +1,15 @@
++// TESTNET ONLY: Base Sepolia (84532). Same compiler settings as hardhat.config.cjs.
++// The deployer key is read from /workspace/superion-deploy/.env (existing testnet deployer setup) and never printed.
++const fs = require("fs");
++const env = Object.fromEntries(fs.readFileSync("/workspace/superion-deploy/.env", "utf8").split(/\r?\n/)
++  .filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim().replace(/^["']|["']$/g, "")]));
++const local = require("./hardhat.config.cjs");
++module.exports = {
++  ...local,
++  defaultNetwork: "baseSepolia",
++  networks: {
++    hardhat: local.networks.hardhat,
++    baseSepolia: { url: "https://sepolia.base.org", chainId: 84532, accounts: env.PRIVATE_KEY ? [env.PRIVATE_KEY] : [], gasMultiplier: 1.3 },
++  },
++  sourcify: { enabled: false },
++};
+diff --git a/helpers/governed-deploy.cjs b/helpers/governed-deploy.cjs
+index 9847565..2d82ac2 100644
+--- a/helpers/governed-deploy.cjs
++++ b/helpers/governed-deploy.cjs
+@@ -15,8 +15,8 @@ async function governedDeploy(ethers,params){
+  const {safe,guard}=await deployLocalSafe(ethers,owners,deployer);const S=await safe.getAddress();
+  // The marketplace needs the timelock address (admin) and the timelock needs the official marketplace (sole staking
+  // operator): the marketplace CREATE address is precomputed from the deployer nonce and ASSERTED after deployment.
+- // Order after the timelock: token(+1), staking(+2), VRF mock(+3), createSubscription(+4), fundSubscription(+5), market(+6).
+- const n0=await ethers.provider.getTransactionCount(deployer.address),predictedMarket=ethers.getCreateAddress({from:deployer.address,nonce:n0+6});
++ // Order after the timelock: token(+1), staking(+2), VRF mock(+3), createSubscription(+4), fundSubscription(+5), fee module(+6), market(+7).
++ const n0=await ethers.provider.getTransactionCount(deployer.address),predictedMarket=ethers.getCreateAddress({from:deployer.address,nonce:n0+7});
+  const timelock=await(await ethers.getContractFactory('SuperionGovernanceTimelock')).deploy(DELAY,[S],[S],ethers.ZeroAddress,predictedMarket);const TL=await timelock.getAddress();
+  const token=await(await ethers.getContractFactory('SuperionToken')).deploy(deployer.address);
+  const staking=await(await ethers.getContractFactory('SuperionStakingV2')).deploy(await token.getAddress(),deployer.address,60);
+diff --git a/helpers/legacy-vrf-fixture.cjs b/helpers/legacy-vrf-fixture.cjs
+index 5582df8..1f3a9e6 100644
+--- a/helpers/legacy-vrf-fixture.cjs
++++ b/helpers/legacy-vrf-fixture.cjs
+@@ -7,7 +7,10 @@ async function legacyFactory(){
+  return {deploy:async(...args)=>{
+   const mock=await(await ethers.getContractFactory('LocalVrfCoordinatorMock')).deploy();const sub=await mock.nextSubscription();await mock.createSubscription();await mock.fundSubscription(sub,10000);
+   const config={coordinator:await mock.getAddress(),subscriptionId:sub,keyHash:ethers.id('LOCAL_ONLY_NOT_A_NETWORK_KEYHASH'),confirmations:3,callbackGasLimit:Number(require('./vrf-config.cjs').BASE_SEPOLIA_PLANNED.callbackGasLimit),nativePayment:false};
+-  const market=await factory.deploy(...args,config);await mock.addConsumer(sub,await market.drawEngine());return market;
++  // FEES-2026-11-26: the fee module is deployed first, bound to the market's predicted CREATE address.
++  const [dep]=await ethers.getSigners();const n=await ethers.provider.getTransactionCount(dep.address);
++  const fd=await(await ethers.getContractFactory('SuperionFeeDistributor')).deploy(ethers.getCreateAddress({from:dep.address,nonce:n+1}),args[0],args[1]);
++  const market=await factory.deploy(...args,config,await fd.getAddress());await mock.addConsumer(sub,await market.drawEngine());return market;
+  }};
+ }
+ async function oracle(market){return ethers.getContractAt('FrozenVrfDraw',await market.drawEngine());}
+diff --git a/scripts/sepolia/deploy-v3-fees-sepolia.cjs b/scripts/sepolia/deploy-v3-fees-sepolia.cjs
+new file mode 100644
+index 0000000..41e3959
+--- /dev/null
++++ b/scripts/sepolia/deploy-v3-fees-sepolia.cjs
+@@ -0,0 +1,119 @@
++// DEPLOIEMENT "FRAIS 2026-11-26" : BASE SEPOLIA (84532) UNIQUEMENT. Jamais mainnet. Le Safe mainnet n'est jamais touche.
++// Nouveaux contrats seulement : nouveau StakingV3, nouveau SuperionFeeDistributor, nouveau Timelock 48h, nouveau marche.
++// Les deploiements testnet existants (dont celui que le site utilise) ne sont pas modifies.
++// DRY_RUN=1 : fork local de Base Sepolia (hardhat.fork-dryrun.cjs), deployeur impersonne, rien n'est diffuse, aucune cle utilisee.
++// La cle du deployeur n'est lue que par Hardhat via la variable d'environnement PRIVATE_KEY ; ce script ne l'affiche jamais.
++const fs = require("fs"), path = require("path");
++const hre = require("hardhat"), { ethers, network } = hre;
++const { MARKETPLACE_V3_PARAMS_FEES_2026_11_26: P } = require("../v3/config.cjs");
++
++const DRY = process.env.DRY_RUN === "1";
++const REAL_MAINNET_SAFE = "0xB633ae886bbb0939E0cB7130be0D367CED9f87D4";
++const TESTNET_SAFE = "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6";
++const DEPLOYER_ADDR = "0xE60322A5543C2bAD26115053B586d9679F4A939f";
++const SUPER = "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4";
++const CIRCLE_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
++const VRF = { coordinator: "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE", keyHash: "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71", confirmations: 3, callbackGasLimit: 2500000, nativePayment: true };
++const FUND_NATIVE = ethers.parseEther(process.env.VRF_FUND || "0.003");
++const DELAY = 48n * 3600n;
++const COORD_ABI = [
++  "function createSubscription() returns (uint256)", "function fundSubscriptionWithNative(uint256) payable",
++  "function addConsumer(uint256,address)", "function requestSubscriptionOwnerTransfer(uint256,address)",
++  "function getSubscription(uint256) view returns (uint96 balance,uint96 nativeBalance,uint64 reqCount,address subOwner,address[] consumers)",
++  "event SubscriptionCreated(uint256 indexed subId, address owner)",
++];
++const OUTFILE = path.join(__dirname, "../../deployments", DRY ? "v3-fees.baseSepolia.DRYRUN.json" : "v3-fees.baseSepolia.json");
++
++async function main() {
++  const { chainId } = await ethers.provider.getNetwork();
++  if (chainId !== 84532n) throw new Error("REFUS : chainId 84532 (Base Sepolia) uniquement");
++  if (!DRY && network.name !== "baseSepolia") throw new Error("REFUS : reseau baseSepolia uniquement");
++  if (DRY && network.name !== "hardhat") throw new Error("REFUS : DRY_RUN seulement sur le fork local");
++  if (TESTNET_SAFE.toLowerCase() === REAL_MAINNET_SAFE.toLowerCase()) throw new Error("REFUS : Safe mainnet");
++  if (!DRY && fs.existsSync(OUTFILE)) throw new Error("REFUS : " + OUTFILE + " existe deja (pas de second deploiement)");
++  if (P.feeBps !== 1000 || P.treasuryShareBps !== 5000 || P.verifierShareBps !== 2500 || P.burnShareBps !== 500 || P.providerStakeBps !== 2000) throw new Error("parametres inattendus");
++
++  let dep;
++  if (DRY) {
++    await network.provider.request({ method: "hardhat_impersonateAccount", params: [DEPLOYER_ADDR] });
++    dep = await ethers.getSigner(DEPLOYER_ADDR);
++  } else {
++    [dep] = await ethers.getSigners();
++  }
++  if (dep.address !== DEPLOYER_ADDR) throw new Error("Deployeur inattendu: " + dep.address);
++  for (const a of [SUPER, CIRCLE_USDC, VRF.coordinator]) if ((await ethers.provider.getCode(a)) === "0x") throw new Error("contrat absent: " + a);
++
++  const out = { version: "3.3-fees-2026-11-26", dryRun: DRY, network: "baseSepolia", chainId: 84532, deployedAt: new Date().toISOString(), deployer: dep.address, superToken: SUPER, usdcToken: CIRCLE_USDC,
++    contracts: { testnetSafe: TESTNET_SAFE }, txs: {}, blocks: {}, constructorArgs: {}, vrf: { ...VRF }, params: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.toString()])) };
++  const bal0 = await ethers.provider.getBalance(dep.address);
++  out.deployerEthBefore = ethers.formatEther(bal0);
++  const save = () => fs.writeFileSync(OUTFILE, JSON.stringify(out, (k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
++  const log = (...a) => console.log(...a);
++  const rec = async (key, txp) => { const r = await (await txp).wait(); if (r.status !== 1) throw new Error(key + " failed"); out.txs[key] = r.hash; out.blocks[key] = r.blockNumber; save(); log(key, r.hash, "block", r.blockNumber); return r; };
++  const deploy = async (key, name, args) => {
++    const c = await (await ethers.getContractFactory(name, dep)).deploy(...args);
++    const r = await c.deploymentTransaction().wait();
++    if (r.status !== 1) throw new Error("deploy_" + key + " failed");
++    out.contracts[key] = await c.getAddress(); out.txs["deploy_" + key] = r.hash; out.blocks["deploy_" + key] = r.blockNumber; out.constructorArgs[key] = args; save();
++    log(name, "@", out.contracts[key], r.hash, "block", r.blockNumber, "gas", r.gasUsed.toString());
++    return c;
++  };
++
++  // 1. Abonnement Chainlink VRF 2.5 (paiement natif), propre a ce deploiement
++  const coord = new ethers.Contract(VRF.coordinator, COORD_ABI, dep);
++  const rSub = await rec("vrf_createSubscription", coord.createSubscription());
++  const subId = rSub.logs.map((l) => { try { return coord.interface.parseLog(l); } catch { return null; } }).find((e) => e && e.name === "SubscriptionCreated").args.subId;
++  out.vrf.subscriptionId = subId.toString();
++  await rec("vrf_fundSubscriptionWithNative", coord.fundSubscriptionWithNative(subId, { value: FUND_NATIVE }));
++
++  // 2. Staking, puis FeeDistributor (n), Timelock (n+1), Marche (n+2) : adresses predites et verifiees
++  const staking = await deploy("stakingV3", "SuperionStakingV2", [SUPER, dep.address, 60]);
++  const n = await ethers.provider.getTransactionCount(dep.address, "pending");
++  const predictedMarket = ethers.getCreateAddress({ from: dep.address, nonce: n + 2 });
++  const fd = await deploy("feeDistributor", "SuperionFeeDistributor", [predictedMarket, SUPER, await staking.getAddress()]);
++  const timelock = await deploy("governanceTimelock", "SuperionGovernanceTimelock", [DELAY, [TESTNET_SAFE], [TESTNET_SAFE], ethers.ZeroAddress, predictedMarket]);
++  const TL = await timelock.getAddress();
++  const vrfCfg = { coordinator: VRF.coordinator, subscriptionId: subId, keyHash: VRF.keyHash, confirmations: VRF.confirmations, callbackGasLimit: VRF.callbackGasLimit, nativePayment: VRF.nativePayment };
++  const market = await deploy("marketplaceV3", "SuperionJobMarketplaceV3", [SUPER, await staking.getAddress(), TL, TESTNET_SAFE, TESTNET_SAFE, TL, P, vrfCfg, await fd.getAddress()]);
++  const M = await market.getAddress();
++  if (M !== predictedMarket || (await fd.market()) !== M || (await market.feeDistributor()) !== (await fd.getAddress()) || (await timelock.officialMarket()) !== M) throw new Error("adresses incoherentes : arret");
++  out.contracts.drawEngine = await market.drawEngine();
++  out.contracts.missionTerms = await market.terms();
++
++  // 3. Cablage VRF + roles, le deployeur renonce a tout
++  await rec("vrf_addConsumer_engine", coord.addConsumer(subId, out.contracts.drawEngine));
++  const OP = await staking.OPERATOR_ROLE(), ADMIN = ethers.ZeroHash;
++  await rec("staking_grant_OPERATOR_market", staking.grantRole(OP, M));
++  await rec("staking_grant_ADMIN_timelock", staking.grantRole(ADMIN, TL));
++  await rec("staking_renounce_ADMIN_deployer", staking.renounceRole(ADMIN, dep.address));
++  await rec("vrf_requestSubscriptionOwnerTransfer_safe", coord.requestSubscriptionOwnerTransfer(subId, TESTNET_SAFE));
++
++  // 4. Relecture on-chain
++  const terms = await ethers.getContractAt("MissionTerms", out.contracts.missionTerms);
++  const cur = await terms.current();
++  out.readBack = {
++    feeBps: cur.feeBps.toString(), treasuryShareBps: cur.treasuryShareBps.toString(), verifierShareBps: cur.verifierShareBps.toString(), burnShareBps: cur.burnShareBps.toString(),
++    providerStakeBps: cur.providerStakeBps.toString(),
++    fd_market: await fd.market(), fd_superToken: await fd.superToken(), fd_staking: await fd.staking(), fd_epochLength: (await fd.epochLength()).toString(), fd_claimWindow: (await fd.claimWindow()).toString(), fd_inactivityEpochs: (await fd.inactivityEpochs()).toString(),
++    fd_router: await fd.router(), fd_keeper: await fd.keeper(),
++    market_treasury: await market.treasury(), market_fallbackTreasury: await market.fallbackTreasury(), market_feeDistributor: await market.feeDistributor(),
++    timelock_minDelay: (await timelock.getMinDelay()).toString(), timelock_safe: await timelock.safe(),
++  };
++  for (const [k, v] of Object.entries({ feeBps: "1000", treasuryShareBps: "5000", verifierShareBps: "2500", burnShareBps: "500", providerStakeBps: "2000" })) if (out.readBack[k] !== v) throw new Error("relecture " + k);
++  const roles = [];
++  const MP = await market.PAUSER_ROLE(), MA = await market.ARBITER_ROLE();
++  for (const [lab, a] of [["deployer", dep.address], ["testnetSafe", TESTNET_SAFE], ["timelock", TL]]) {
++    for (const [cn, c, rn, role] of [["market", market, "DEFAULT_ADMIN", ADMIN], ["market", market, "PAUSER", MP], ["market", market, "ARBITER", MA], ["staking", staking, "DEFAULT_ADMIN", ADMIN], ["staking", staking, "OPERATOR", OP], ["timelock", timelock, "DEFAULT_ADMIN", ADMIN]])
++      roles.push({ contract: cn, role: rn, account: a, label: lab, has: await c.hasRole(role, a) });
++  }
++  out.roles = roles;
++  if (roles.some((r) => r.label === "deployer" && r.has)) throw new Error("le deployeur detient encore un role");
++  const sub = await coord.getSubscription(subId);
++  out.vrf.subscriptionState = { nativeBalance: ethers.formatEther(sub.nativeBalance), owner: sub.subOwner, consumers: sub.consumers, pendingOwner: TESTNET_SAFE };
++  out.deployerEthAfter = ethers.formatEther(await ethers.provider.getBalance(dep.address));
++  save();
++  if (process.env.SMOKE === "1") await require("./smoke-v3-fees.cjs")(out, dep, DRY, save);
++  log("OK. Ecrit", OUTFILE);
++  log(JSON.stringify(out.contracts, null, 1));
++}
++main().catch((e) => { console.error(e.message || e); process.exit(1); });
+diff --git a/scripts/sepolia/smoke-v3-fees.cjs b/scripts/sepolia/smoke-v3-fees.cjs
+new file mode 100644
+index 0000000..9664078
+--- /dev/null
++++ b/scripts/sepolia/smoke-v3-fees.cjs
+@@ -0,0 +1,129 @@
++// TEST DE FUMEE "FRAIS 2026-11-26". Appele par deploy-v3-fees-sepolia.cjs quand SMOKE=1.
++// Base Sepolia reelle : missions SUPER (sans et avec contestation, tirage Chainlink VRF reel). La mission USDC demande
++// la liste blanche USDC via le Timelock 48 h du Safe testnet 2/3 : elle n'est jouee que sur le fork local (DRY_RUN=1).
++// Portefeuilles de test jetables ; cles stockees en local (fichier 0600), jamais affichees.
++const fs = require("fs"), path = require("path");
++const { ethers, network } = require("hardhat");
++const S = (n) => ethers.parseEther(String(n));
++const U = (n) => ethers.parseUnits(String(n), 6);
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++
++module.exports = async function smoke(out, dep, DRY, save) {
++  const C = out.contracts; const st = (out.smoke = out.smoke || { txs: {}, checks: [] });
++  const log = (...a) => console.log(...a);
++  const rec = async (key, txp) => { const r = await (await txp).wait(); if (r.status !== 1) throw new Error(key); st.txs[key] = { hash: r.hash, block: r.blockNumber }; save(); log(" ", key, r.hash, "block", r.blockNumber); return r; };
++  const check = (label, ok, detail) => { st.checks.push({ label, ok, detail }); save(); log(ok ? "  OK " : "  ECHEC ", label, detail || ""); if (!ok) throw new Error("controle echoue: " + label); };
++  const waitUntil = async (ts) => {
++    if (DRY) { const now = BigInt((await ethers.provider.getBlock("latest")).timestamp); if (now <= ts) { await network.provider.send("evm_setNextBlockTimestamp", [Number(ts) + 1]); await network.provider.send("evm_mine"); } return; }
++    while (BigInt((await ethers.provider.getBlock("latest")).timestamp) <= ts) await sleep(8000);
++  };
++  const WAL = path.join(__dirname, "../../deployments", DRY ? ".smoke-wallets-fees.DRYRUN.json" : ".smoke-wallets-fees.baseSepolia.json");
++  let keys; if (fs.existsSync(WAL)) keys = JSON.parse(fs.readFileSync(WAL)); else { keys = {}; for (const n of ["provider", "challenger", "v1", "v2", "v3"]) keys[n] = ethers.Wallet.createRandom().privateKey; fs.writeFileSync(WAL, JSON.stringify(keys), { mode: 0o600 }); }
++  const W = Object.fromEntries(Object.entries(keys).map(([n, k]) => [n, new ethers.Wallet(k, ethers.provider)]));
++  st.wallets = Object.fromEntries(Object.entries(W).map(([n, w]) => [n, w.address]));
++  const token = await ethers.getContractAt("contracts/v2/ISuperToken.sol:ISuperToken", out.superToken, dep);
++  const staking = await ethers.getContractAt("SuperionStakingV2", C.stakingV3, dep);
++  const market = await ethers.getContractAt("SuperionJobMarketplaceV3", C.marketplaceV3, dep);
++  const fd = await ethers.getContractAt("SuperionFeeDistributor", C.feeDistributor, dep);
++  const engine = await ethers.getContractAt("FrozenVrfDraw", C.drawEngine, dep);
++  const TL = C.governanceTimelock;
++  const feeEvent = (r) => r.logs.filter((l) => l.address === C.feeDistributor).map((l) => { try { return fd.interface.parseLog(l); } catch { return null; } }).find((e) => e && e.name === "FeeDistributed");
++  const jobIdOf = (r) => r.logs.map((l) => { try { return market.interface.parseLog(l); } catch { return null; } }).find((e) => e && e.name === "JobCreated").args.jobId;
++
++  // 1. financement et inscription
++  const ethNeed = { provider: "0.001", challenger: "0.003", v1: "0.001", v2: "0.001", v3: "0.001" }; // le depot de contestation lance la requete VRF (gaz eleve)
++  for (const [n, w] of Object.entries(W)) { const have = await ethers.provider.getBalance(w.address); if (have < S(ethNeed[n])) await rec("fund_eth_" + n, dep.sendTransaction({ to: w.address, value: S(ethNeed[n]) - have })); }
++  const amt = { provider: 300, challenger: 200, v1: 1200, v2: 1200, v3: 1200 };
++  for (const [n, w] of Object.entries(W)) if ((await token.balanceOf(w.address)) < S(amt[n])) await rec("fund_super_" + n, token.transfer(w.address, S(amt[n])));
++  for (const n of ["v1", "v2", "v3"]) { const w = W[n];
++    await rec("approve_staking_" + n, token.connect(w).approve(C.stakingV3, S(1000)));
++    await rec("stake_" + n, staking.connect(w).stake(S(1000)));
++    await rec("registerVerifier_" + n, market.connect(w).registerVerifier());
++    await rec("checkIn_" + n, fd.connect(w).checkIn()); }
++  await rec("approve_staking_provider", token.connect(W.provider).approve(C.stakingV3, S(200)));
++  await rec("stake_provider", staking.connect(W.provider).stake(S(200)));
++
++  // 2. mission A : 100 SUPER, sans contestation
++  await rec("approve_market_A", token.approve(C.marketplaceV3, S(100)));
++  const idA = jobIdOf(await rec("A_createJob", market.createJob(S(100), 3600, "ipfs://superion-fees-smoke-A (mission de TEST fictive)")));
++  st.jobA = idA.toString();
++  await rec("A_assignJob", market.connect(W.provider).assignJob(idA));
++  await rec("A_submitResult", market.connect(W.provider).submitResult(idA, "ipfs://superion-fees-smoke-A-result"));
++  const stProvBal0 = await token.balanceOf(W.provider.address), tlBal0 = await token.balanceOf(TL), sup0 = await token.totalSupply(), stkBal0 = await token.balanceOf(C.stakingV3);
++  await waitUntil(await market.effectiveProtectedDeadline(idA));
++  const rA = await rec("A_finalizeJob", market.finalizeJob(idA));
++  const eA = feeEvent(rA);
++  check("A: frais 10 SUPER = 5 entreprise + 2,5 verificateurs + 2 stakers + 0,5 brules", eA && eA.args.fee === S(10) && eA.args.toTreasury === S(5) && eA.args.toVerifiers === S("2.5") && eA.args.toStakers === S(2) && eA.args.toBurn === S("0.5"), eA && [eA.args.fee, eA.args.toTreasury, eA.args.toVerifiers, eA.args.toStakers, eA.args.toBurn].map((x) => ethers.formatEther(x)).join(" / "));
++  check("A: prestataire recoit 90 SUPER", (await token.balanceOf(W.provider.address)) - stProvBal0 === S(90));
++  check("A: tresorerie (Timelock) recoit 5 SUPER", (await token.balanceOf(TL)) - tlBal0 === S(5));
++  check("A: offre totale SUPER -0,5", sup0 - (await token.totalSupply()) === S("0.5"));
++  check("A: staking recoit 2 SUPER", (await token.balanceOf(C.stakingV3)) - stkBal0 === S(2));
++  check("A: module = dettes (2,5 SUPER reserve verificateurs)", (await token.balanceOf(C.feeDistributor)) === (await fd.liabilities(out.superToken)) && (await fd.liabilities(out.superToken)) === S("2.5"));
++
++  // 3. mission B : 100 SUPER, contestee, jury de 3, le prestataire gagne
++  await rec("approve_market_B", token.approve(C.marketplaceV3, S(100)));
++  const idB = jobIdOf(await rec("B_createJob", market.createJob(S(100), 3600, "ipfs://superion-fees-smoke-B (mission de TEST fictive)")));
++  st.jobB = idB.toString();
++  await rec("B_assignJob", market.connect(W.provider).assignJob(idB));
++  await rec("B_submitResult", market.connect(W.provider).submitResult(idB, "ipfs://superion-fees-smoke-B-result"));
++  const [bond] = await market.disputeAmounts(S(100)); st.bondB = ethers.formatEther(bond);
++  await rec("B_approve_bond", token.connect(W.challenger).approve(C.marketplaceV3, bond));
++  await rec("B_challengeJob", market.connect(W.challenger).challengeJob(idB, ethers.id("fees-smoke-seed")));
++  let s = await engine.status(idB, 0);
++  check("B: requete VRF en attente", s.state === 1n, "requestId " + s.requestId);
++  if (DRY) {
++    const coordAddr = await engine.coordinator();
++    await network.provider.request({ method: "hardhat_impersonateAccount", params: [coordAddr] });
++    await network.provider.send("hardhat_setBalance", [coordAddr, "0xDE0B6B3A7640000"]);
++    const co = await ethers.getSigner(coordAddr);
++    await rec("B_fork_fulfill_simulated", engine.connect(co).rawFulfillRandomWords(s.requestId, [BigInt(ethers.id("fork-word"))]));
++  } else {
++    const t0 = Date.now(); for (;;) { s = await engine.status(idB, 0); if (s.state !== 1n) break; if (Date.now() - t0 > 50 * 60 * 1000) throw new Error("pas de reponse VRF apres 50 min"); await sleep(10000); }
++    st.vrfWaitSeconds = Math.round((Date.now() - t0) / 1000);
++  }
++  await rec("B_drawCommittee", market.drawCommittee(idB));
++  const committee = Array.from(await market.committeeOf(idB)); st.committeeB = committee;
++  const byAddr = Object.fromEntries(Object.values(W).map((w) => [w.address, w]));
++  check("B: jury de 3 parmi les verificateurs de test", committee.length === 3 && committee.every((a) => byAddr[a]));
++  const commitOf = (a) => ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["bool", "bytes32", "address", "uint256"], [true, ethers.id("salt-" + a), a, idB]));
++  for (const a of committee) await rec("B_commit_" + a.slice(0, 8), market.connect(byAddr[a]).commitVote(idB, commitOf(a)));
++  const rd = await market.rounds(idB, 0); await waitUntil(rd.commitDeadline);
++  for (const a of committee) await rec("B_reveal_" + a.slice(0, 8), market.connect(byAddr[a]).revealVote(idB, true, ethers.id("salt-" + a)));
++  await rec("B_resolveDispute", market.resolveDispute(idB));
++  const dd = await market.disputes(idB); await waitUntil(dd.appealDeadline + 5n);
++  const rB = await rec("B_finalizeDispute", market.finalizeDispute(idB));
++  const eB = feeEvent(rB);
++  check("B: prestataire gagnant, frais 10 % repartis", eB && eB.args.fee === S(10) && eB.args.toTreasury === S(5) && eB.args.toVerifiers === S("2.5"), eB && ethers.formatEther(eB.args.fee));
++  st.jobBStatus = (await market.jobs(idB)).status.toString();
++  check("B: module = dettes", (await token.balanceOf(C.feeDistributor)) === (await fd.liabilities(out.superToken)));
++
++  // 4. mission C (fork seulement) : 100 USDC, liste blanche via Timelock simulee, parts payees en USDC
++  if (DRY) {
++    const USDC = out.usdcToken;
++    const erc = new ethers.Contract(USDC, ["function balanceOf(address) view returns(uint256)", "function approve(address,uint256) returns(bool)"], dep);
++    await network.provider.request({ method: "hardhat_impersonateAccount", params: [TL] });
++    await network.provider.send("hardhat_setBalance", [TL, "0xDE0B6B3A7640000"]);
++    await rec("C_fork_timelock_setPaymentToken", market.connect(await ethers.getSigner(TL)).setPaymentToken(USDC, true, U(3000), 10n ** 12n));
++    const slot = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["address", "uint256"], [dep.address, 9]));
++    await network.provider.send("hardhat_setStorageAt", [USDC, slot, ethers.toBeHex(U(1000), 32)]);
++    check("C: USDC de test credites sur le fork", (await erc.balanceOf(dep.address)) === U(1000));
++    await rec("C_approve", erc.approve(C.marketplaceV3, U(100)));
++    const idC = jobIdOf(await rec("C_createJobWithToken", market.createJobWithToken(USDC, U(100), 3600, "ipfs://superion-fees-smoke-C")));
++    await rec("C_assignJob", market.connect(W.provider).assignJob(idC));
++    await rec("C_submitResult", market.connect(W.provider).submitResult(idC, "ipfs://superion-fees-smoke-C-result"));
++    const tl0 = await erc.balanceOf(TL);
++    await waitUntil(await market.effectiveProtectedDeadline(idC));
++    const eC = feeEvent(await rec("C_finalizeJob", market.finalizeJob(idC)));
++    check("C: frais 10 USDC = 5 / 2,5 / 2 / 0,5 (reserve de rachat)", eC && eC.args.fee === U(10) && eC.args.toTreasury === U(5) && eC.args.toVerifiers === U("2.5") && eC.args.toStakers === U(2) && eC.args.toBurn === U("0.5"));
++    check("C: tresorerie recoit 5 USDC", (await erc.balanceOf(TL)) - tl0 === U(5));
++    check("C: reserve de rachat 0,5 USDC", (await fd.burnReserve(USDC)) === U("0.5"));
++    const e = await fd.currentEpoch();
++    await waitUntil(await fd.currentEnd()); await rec("C_poke", fd.poke());
++    let paid = 0n;
++    for (const n of ["v1", "v2", "v3"]) { const b0 = await erc.balanceOf(W[n].address); await rec("C_claim_verifier_" + n, fd.connect(W[n]).claim(0, USDC, e)); paid += (await erc.balanceOf(W[n].address)) - b0; }
++    check("C: les 3 verificateurs actifs touchent 2,5 USDC (au plus, arrondi)", paid <= U("2.5") && U("2.5") - paid < 3n, ethers.formatUnits(paid, 6));
++    check("C: module USDC = dettes", (await erc.balanceOf(C.feeDistributor)) === (await fd.liabilities(USDC)));
++  }
++  st.deployerEthAfterSmoke = ethers.formatEther(await ethers.provider.getBalance(dep.address));
++  save();
++};
+diff --git a/scripts/v3/config.cjs b/scripts/v3/config.cjs
+index 4f508df..10e21b2 100644
+--- a/scripts/v3/config.cjs
++++ b/scripts/v3/config.cjs
+@@ -29,6 +29,7 @@ const MARKETPLACE_V3_PARAMS_TESTNET = {
+   maxPenalty: S(1000),
+   minVoteFee: S(10),
+   maxVoteFee: S(5000),
++  verifierShareBps: 0,         // FEES-2026-11-26 : nouveau champ (part des vérificateurs actifs) ; 0 = ancien partage inchangé
+ };
+ 
+ // Mainnet : fenêtres réalistes (jours) ; arbitrationWindow (14 j) > chemin Governor+Timelock (~8 j).
+@@ -58,5 +59,18 @@ const MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL = {
+   maxVoteFee: S(10000),
+ };
+ 
++// Décisions de Mensur du 26 novembre 2026 (COPIE LOCALE, testnet seulement) :
++// frais 10 % = 5 % entreprise + 2,5 % vérificateurs actifs + 2 % stakers (reste) + 0,5 % brûlé ; caution prestataire 20 %.
++// Ex. mission 1 000 : frais 100 = entreprise 50 + vérificateurs 25 + stakers 20 + brûlé 5 ; prestataire 900.
++const MARKETPLACE_V3_PARAMS_FEES_2026_11_26 = {
++  ...MARKETPLACE_V3_PARAMS_TESTNET,
++  feeBps: 1000,                // 10 % (= plafond MAX_FEE_BPS)
++  treasuryShareBps: 5000,      // 50 % des frais = 5 % de la mission (plafond dur 50 %)
++  verifierShareBps: 2500,      // 25 % des frais = 2,5 % de la mission
++  burnShareBps: 500,           // 5 % des frais = 0,5 % de la mission
++  // stakers = reste = 20 % des frais = 2 % de la mission
++  providerStakeBps: 2000,      // caution du prestataire 20 % (paramètre de gouvernance, pas de code)
++};
++
+ const PARAM_ORDER = Object.keys(MARKETPLACE_V3_PARAMS_TESTNET);
+-module.exports = { MARKETPLACE_V3_PARAMS_TESTNET, MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL, PARAM_ORDER };
++module.exports = { MARKETPLACE_V3_PARAMS_TESTNET, MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL, MARKETPLACE_V3_PARAMS_FEES_2026_11_26, PARAM_ORDER };
+diff --git a/test/fee-split-frozen-treasury.test.js b/test/fee-split-frozen-treasury.test.js
+index 4f0a9cf..3e447ba 100644
+--- a/test/fee-split-frozen-treasury.test.js
++++ b/test/fee-split-frozen-treasury.test.js
+@@ -31,7 +31,7 @@ describe('Approved fee split 25/15/10 + treasury address frozen per mission (LOC
+   const f=await loadFixture(fx),id=await H.completed(f);await H.keep(f,[]);await H.fileChallenge(f,id);await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);await f.market.resolveStale(id);
+   const b=await balances(f),ch0=await f.token.balanceOf(f.challenger.address),pst0=await f.staking.balanceOf(f.provider.address),blk=await ethers.provider.getBlockNumber();
+   await H.arbitrate(f,id,false);const a=await balances(f);
+-  expect(a.treasury).to.equal(b.treasury);expect((await f.market.queryFilter(f.market.filters.TreasuryPaid(),blk+1)).length).to.equal(0);
++  expect(a.treasury).to.equal(b.treasury);/*FEES-2026-11-26 adapted: TreasuryPaid now emitted by the fee module*/const fm=(await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor()));expect((await fm.queryFilter(fm.filters.TreasuryPaid(),blk+1)).length).to.equal(0);
+   const r={creator:a.creator-b.creator,challenger:(await f.token.balanceOf(f.challenger.address))-ch0,treasury:a.treasury-b.treasury,stakersRewards:a.rewards-b.rewards,burned:b.supply-a.supply,providerStakeSlashed:pst0-await f.staking.balanceOf(f.provider.address)};
+   expect(r.creator).to.equal(S('1000'));// budget refunded in full; existing guarantee-slash rules unchanged
+   evidence.push({case:'(b) creator wins: actual behaviour',...fmt(r),note:'fee split not applied: treasury receives 0'});
+@@ -42,7 +42,7 @@ describe('Approved fee split 25/15/10 + treasury address frozen per mission (LOC
+   await H.keep(f,[]);await H.fileChallenge(f,id);await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);await f.market.resolveStale(id);await time.increase(30*86400);
+   const b=await balances(f),blk=await ethers.provider.getBlockNumber();await H.arbitrate(f,id,true);const a=await balances(f);
+   expect(a.treasury-b.treasury).to.equal(S('25'));expect(a.outsider).to.equal(b.outsider);
+-  const ev=await f.market.queryFilter(f.market.filters.TreasuryPaid(),blk+1);expect(ev.length).to.equal(1);expect(ev[0].args.treasury).to.equal(f.treasury.address);expect(ev[0].args.amount).to.equal(S('25'));
++  /*FEES-2026-11-26 adapted: TreasuryPaid now emitted by the fee module*/const fm=(await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor()));const ev=await fm.queryFilter(fm.filters.TreasuryPaid(),blk+1);expect(ev.length).to.equal(1);expect(ev[0].args.treasury).to.equal(f.treasury.address);expect(ev[0].args.amount).to.equal(S('25'));
+   for(const v of f.vs.slice(0,5))await f.market.connect(v).registerVerifierWithStake(S('1000'));
+   const fresh=await H.completed(f);expect((await f.market.jobs(fresh)).treasury).to.equal(f.outsider.address);const rn=await finalize(f,fresh);expect(rn.outsider).to.equal(S('25'));expect(rn.treasury).to.equal(0n);
+   evidence.push({case:'(c) frozen address',oldMissionPaidTo:'creation-time treasury',oldMissionAmount:'25',newTreasuryFromOldMission:'0',newMissionPaidTo:'new treasury',newMissionAmount:'25',heldDays:30});
+diff --git a/test/fees-2026-11-26.test.js b/test/fees-2026-11-26.test.js
+new file mode 100644
+index 0000000..28d4ac8
+--- /dev/null
++++ b/test/fees-2026-11-26.test.js
+@@ -0,0 +1,652 @@
++// LOCAL ONLY (Hardhat 31337). Decisions of 26 Nov 2026: 10 % fee = 5 % company + 2.5 % ACTIVE verifiers
++// + 2 % stakers + 0.5 % burn; USDC shares paid in USDC (pull), only the burn share is bought back as SUPER;
++// optional USDC contest bond; provider stake 20 %. VRF simulated by the existing local mock. NOT an audit.
++const { expect } = require("chai");
++const { ethers, network } = require("hardhat");
++const { loadFixture, time, mine } = require("@nomicfoundation/hardhat-network-helpers");
++const { legacyFactory, legacyDraw } = require("../helpers/legacy-vrf-fixture.cjs");
++const { MARKETPLACE_V3_PARAMS_FEES_2026_11_26: PF } = require("../scripts/v3/config.cjs");
++const fs = require("fs");
++
++const S = (x) => ethers.parseEther(String(x));
++const U = (x) => ethers.parseUnits(String(x), 6);
++const SPU = 10n ** 12n; // 1 USDC = 1 SUPER for the rules (superPerUnit)
++const VER = 0, STK = 1;
++const BONDS = [2000, 3000, 4000, 2000, 3000, 4000, 2000, 3000, 4000, 2000].map(S);
++const evidence = [];
++const REENTRANT = ethers.id("ReentrancyGuardReentrantCall()").slice(0, 10);
++
++async function baseFixture() {
++  const all = await ethers.getSigners();
++  const [admin, creator, provider, challenger, treasury, relayer, outsider] = all;
++  const vs = all.slice(7, 17);
++  const token = await (await ethers.getContractFactory("SuperionToken")).deploy(admin.address);
++  const staking = await (await ethers.getContractFactory("SuperionStakingV2")).deploy(await token.getAddress(), admin.address, 60);
++  const market = await (await legacyFactory()).deploy(await token.getAddress(), await staking.getAddress(), admin.address, admin.address, admin.address, treasury.address, PF);
++  await staking.grantRole(await staking.OPERATOR_ROLE(), await market.getAddress());
++  const fd = await ethers.getContractAt("SuperionFeeDistributor", await market.feeDistributor());
++  const terms = await ethers.getContractAt("MissionTerms", await market.terms());
++  const usdc = await (await ethers.getContractFactory("MockUSDC")).deploy();
++  await market.setPaymentToken(await usdc.getAddress(), true, U(1000000), SPU);
++  const mAddr = await market.getAddress(), stAddr = await staking.getAddress();
++  for (const a of [creator, provider, challenger, outsider, ...vs]) {
++    await token.transfer(a.address, S(100000));
++    await token.connect(a).approve(stAddr, ethers.MaxUint256);
++    await token.connect(a).approve(mAddr, ethers.MaxUint256);
++    await usdc.mint(a.address, U(1000000));
++    await usdc.connect(a).approve(mAddr, ethers.MaxUint256);
++  }
++  await staking.connect(provider).stake(S(20000));
++  for (let i = 0; i < vs.length; i++) {
++    await staking.connect(vs[i]).stake(S(10000));
++    await market.connect(vs[i]).registerVerifierWithStake(BONDS[i]);
++  }
++  // short epochs for tests (governance call by the market admin); switch now to a 1 h epoch
++  await fd.setParams(3600, 2, 1);
++  const f = { admin, creator, provider, challenger, treasury, relayer, outsider, vs, token, staking, market, fd, terms, usdc };
++  await nextEpoch(f);
++  return f;
++}
++
++async function nextEpoch(f) {
++  const end = await f.fd.currentEnd();
++  if (BigInt(await time.latest()) < end) await time.increaseTo(end);
++  await f.fd.poke();
++  return f.fd.currentEpoch();
++}
++async function job(f, tok, amount, who) {
++  const id = await f.market.nextJobId();
++  if (tok === "SUPER") await f.market.connect(f.creator).createJob(amount, 3600, "ipfs://fees-" + id);
++  else await f.market.connect(f.creator).createJobWithToken(await tok.getAddress(), amount, 3600, "ipfs://fees-" + id);
++  await f.market.connect(who || f.provider).assignJob(id);
++  await f.market.connect(who || f.provider).submitResult(id, "ipfs://result-" + id);
++  return id;
++}
++async function pastWindow(f, id) {
++  const dl = (await f.market.effectiveProtectedDeadline(id)) + 1n;
++  if (BigInt(await time.latest()) < dl) await time.increaseTo(dl);
++}
++async function finalize(f, id) { await pastWindow(f, id); return f.market.finalizeJob(id); }
++async function seat(f, id) { await mine(1); await legacyDraw(f.market, id); return Array.from(await f.market.committeeOf(id)); }
++const commitOf = (v, sl, voter, id) => ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["bool", "bytes32", "address", "uint256"], [v, sl, voter, id]));
++async function vote(f, id, answers) { // null = juror does nothing (missed draw)
++  const c = await f.market.committeeOf(id), d = await f.market.disputes(id), r = await f.market.rounds(id, d.round);
++  for (let i = 0; i < c.length; i++) if (answers[i] !== null)
++    await f.market.connect(await ethers.getSigner(c[i])).commitVote(id, commitOf(answers[i], ethers.id("s" + id + "-" + d.round + "-" + i), c[i], id));
++  await time.increaseTo(r.commitDeadline + 1n);
++  for (let i = 0; i < c.length; i++) if (answers[i] !== null)
++    await f.market.connect(await ethers.getSigner(c[i])).revealVote(id, answers[i], ethers.id("s" + id + "-" + d.round + "-" + i));
++  if (answers.includes(null)) await time.increaseTo(r.revealDeadline + 1n);
++  return Array.from(c);
++}
++async function invariant(f, extraTokens = []) {
++  const fdA = await f.fd.getAddress();
++  for (const t of [f.token, f.usdc, ...extraTokens]) {
++    const a = await t.getAddress();
++    expect(await t.balanceOf(fdA), "fee module balance == liabilities").to.equal(await f.fd.liabilities(a));
++  }
++}
++async function marketEmpty(f) {
++  const m = await f.market.getAddress();
++  expect(await f.usdc.balanceOf(m), "market holds no USDC once every mission is settled").to.equal(0n);
++  expect(await f.token.balanceOf(m), "market holds no SUPER once every mission is settled").to.equal(0n);
++}
++const bals = async (t, addrs) => Promise.all(addrs.map((a) => t.balanceOf(a.address || a)));
++async function asSigner(addr) {
++  await network.provider.send("hardhat_impersonateAccount", [addr]);
++  await network.provider.send("hardhat_setBalance", [addr, "0x56BC75E2D63100000"]);
++  return ethers.getSigner(addr);
++}
++
++describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn reserve, USDC contest bond (LOCAL)", function () {
++  after(() => {
++    fs.mkdirSync("logs", { recursive: true });
++    fs.writeFileSync("logs/fees-2026-11-26-evidence.json", JSON.stringify({ warning: "LOCAL Hardhat 31337 only; nothing deployed; VRF simulated", cases: evidence }, (k, v) => (typeof v === "bigint" ? v.toString() : v), 2) + "\n");
++  });
++
++  describe("A. Parameters, bounds and wiring", function () {
++    it("A1 local config = decisions: fee 10 %, company 50 %, verifiers 25 %, burn 5 % of the fee (stakers = remainder 20 %), provider stake 20 %", async function () {
++      const f = await loadFixture(baseFixture);
++      const c = await f.terms.current();
++      expect([c.feeBps, c.treasuryShareBps, c.verifierShareBps, c.burnShareBps, c.providerStakeBps]).to.deep.equal([1000n, 5000n, 2500n, 500n, 2000n]);
++      expect(10000n - c.treasuryShareBps - c.verifierShareBps - c.burnShareBps).to.equal(2000n);
++      expect(await f.fd.market()).to.equal(await f.market.getAddress());
++      expect(await f.fd.superToken()).to.equal(await f.token.getAddress());
++      expect(await f.fd.staking()).to.equal(await f.staking.getAddress());
++      const sz = (n) => ethers.getContractFactory(n).then((cf) => (cf.bytecode.length - 2) / 2);
++      const art = require("../artifacts/contracts/v3/SuperionJobMarketplaceV3.sol/SuperionJobMarketplaceV3.json");
++      const runtime = (art.deployedBytecode.length - 2) / 2, init = (art.bytecode.length - 2) / 2;
++      expect(runtime).to.be.at.most(24576); expect(init).to.be.at.most(49152);
++      evidence.push({ case: "A1 sizes", marketRuntime: runtime, marketInitcode: init, feeModuleInitcode: await sz("SuperionFeeDistributor") });
++    });
++
++    it("A2 fee cap and split bounds: fee <= 10 %, company <= 50 %, verifiers <= 50 %, company+verifiers+burn <= 100 % (sum always 100 % with stakers)", async function () {
++      const f = await loadFixture(baseFixture);
++      const bad = [{ feeBps: 1001 }, { treasuryShareBps: 5001 }, { verifierShareBps: 5001 }, { treasuryShareBps: 5000, verifierShareBps: 5000, burnShareBps: 1 }];
++      for (const b of bad) await expect(f.terms.setParams({ ...PF, ...b })).to.be.revertedWithCustomError(f.terms, "InvalidParams");
++      await f.terms.setParams({ ...PF, treasuryShareBps: 5000, verifierShareBps: 4000, burnShareBps: 1000 }); // exactly 100 %, stakers 0
++      await f.terms.setParams({ ...PF, feeBps: 1000 });
++      await expect(f.terms.connect(f.outsider).setParams(PF)).to.be.revertedWithCustomError(f.terms, "AccessControlUnauthorizedAccount");
++    });
++
++    it("A3 fee module: only the market feeds it; only market admin sets bounded params; buyback config checks", async function () {
++      const f = await loadFixture(baseFixture);
++      await expect(f.fd.connect(f.outsider).distribute(1, await f.usdc.getAddress(), 1, f.treasury.address)).to.be.revertedWithCustomError(f.fd, "OnlyMarket");
++      await expect(f.fd.connect(f.outsider).addBurnReserve(await f.usdc.getAddress(), 1)).to.be.revertedWithCustomError(f.fd, "OnlyMarket");
++      await expect(f.fd.connect(f.outsider).onVerifierInactive(f.vs[0].address)).to.be.revertedWithCustomError(f.fd, "OnlyMarket");
++      await expect(f.fd.connect(f.outsider).setParams(3600, 2, 1)).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      await expect(f.fd.connect(f.outsider).setBuyback(f.outsider.address, ethers.ZeroAddress)).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      await expect(f.fd.connect(f.outsider).setMinSuperPerUnit(await f.usdc.getAddress(), 1)).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      for (const [l, w, i] of [[3599, 2, 1], [30 * 86400 + 1, 2, 1], [3600, 1, 1], [3600, 105, 1], [3600, 2, 0], [3600, 2, 53]])
++        await expect(f.fd.setParams(l, w, i)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++      await expect(f.fd.setBuyback(f.outsider.address, f.outsider.address)).to.be.revertedWithCustomError(f.fd, "InvalidParams"); // router must be a contract
++      await expect(f.fd.setMinSuperPerUnit(await f.token.getAddress(), 1)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++      await expect(f.fd.connect(f.outsider).claim(2, await f.usdc.getAddress(), 0)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++      await expect(f.fd.connect(f.outsider).claim(STK, await f.token.getAddress(), 0)).to.be.revertedWithCustomError(f.fd, "InvalidParams"); // SUPER stakers use staking
++    });
++
++    it("A4 market constructor refuses a fee module bound to another address / token / staking", async function () {
++      const f = await loadFixture(baseFixture);
++      const mock = await (await ethers.getContractFactory("LocalVrfCoordinatorMock")).deploy();
++      const sub = await mock.nextSubscription(); await mock.createSubscription(); await mock.fundSubscription(sub, 10000);
++      const cfg = { coordinator: await mock.getAddress(), subscriptionId: sub, keyHash: ethers.id("LOCAL_ONLY"), confirmations: 3, callbackGasLimit: 2500000, nativePayment: false };
++      const F = await ethers.getContractFactory("SuperionJobMarketplaceV3");
++      const tA = await f.token.getAddress(), sA = await f.staking.getAddress();
++      const wrongMarket = await (await ethers.getContractFactory("SuperionFeeDistributor")).deploy(f.outsider.address, tA, sA);
++      await expect(F.deploy(tA, sA, f.admin.address, f.admin.address, f.admin.address, f.treasury.address, PF, cfg, await wrongMarket.getAddress())).to.be.revertedWithCustomError(F, "InvalidParams");
++      const n = await ethers.provider.getTransactionCount(f.admin.address);
++      const wrongToken = await (await ethers.getContractFactory("SuperionFeeDistributor")).deploy(ethers.getCreateAddress({ from: f.admin.address, nonce: n + 1 }), await f.usdc.getAddress(), sA);
++      await expect(F.deploy(tA, sA, f.admin.address, f.admin.address, f.admin.address, f.treasury.address, PF, cfg, await wrongToken.getAddress())).to.be.revertedWithCustomError(F, "InvalidParams");
++      await expect((await ethers.getContractFactory("SuperionFeeDistributor")).deploy(ethers.ZeroAddress, tA, sA)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++    });
++
++    it("A5 provider stake 20 % (governance parameter, no code change): 1000 SUPER or 1000 USDC mission locks 200 SUPER", async function () {
++      const f = await loadFixture(baseFixture);
++      const l0 = await f.staking.lockedStake(f.provider.address);
++      const id1 = await f.market.nextJobId(); await f.market.connect(f.creator).createJob(S(1000), 3600, "a5");
++      await expect(f.market.connect(f.provider).assignJob(id1)).to.emit(f.market, "JobAssigned").withArgs(id1, f.provider.address, S(200));
++      const id2 = await f.market.nextJobId(); await f.market.connect(f.creator).createJobWithToken(await f.usdc.getAddress(), U(1000), 3600, "a5u");
++      await expect(f.market.connect(f.provider).assignJob(id2)).to.emit(f.market, "JobAssigned").withArgs(id2, f.provider.address, S(200));
++      expect((await f.staking.lockedStake(f.provider.address)) - l0).to.equal(S(400));
++      // the previous 100 % value is still what an un-updated config would give (shows it is only a parameter)
++      await f.terms.setParams({ ...PF, providerStakeBps: 10000 });
++      const id3 = await f.market.nextJobId(); await f.market.connect(f.creator).createJob(S(1000), 3600, "a5b");
++      await expect(f.market.connect(f.provider).assignJob(id3)).to.emit(f.market, "JobAssigned").withArgs(id3, f.provider.address, S(1000));
++    });
++  });
++
++  describe("B. Split of the fee on missions paid to the provider (no dispute)", function () {
++    it("B1 SUPER mission 1000: provider 900, company 50 (paid now), verifiers 25 (epoch pool), stakers 20 (staking rewards), 5 burned", async function () {
++      const f = await loadFixture(baseFixture);
++      const e = await f.fd.currentEpoch(), id = await job(f, "SUPER", S(1000));
++      const [p0, t0] = await bals(f.token, [f.provider, f.treasury]);
++      const sup0 = await f.token.totalSupply(), rw0 = (await f.staking.totalRewardsOwed()) + (await f.staking.queuedRewards());
++      await pastWindow(f, id);
++      await expect(f.market.finalizeJob(id)).to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, S(900), S(100), S(5), S(20))
++        .and.to.emit(f.fd, "FeeDistributed").withArgs(id, await f.token.getAddress(), S(100), S(50), S(25), S(20), S(5), e);
++      const [p1, t1] = await bals(f.token, [f.provider, f.treasury]);
++      expect(p1 - p0).to.equal(S(900)); expect(t1 - t0).to.equal(S(50));
++      expect(sup0 - (await f.token.totalSupply())).to.equal(S(5));
++      expect((await f.staking.totalRewardsOwed()) + (await f.staking.queuedRewards()) - rw0).to.equal(S(20));
++      expect((await f.fd.pools(VER, await f.token.getAddress(), e)).amount).to.equal(S(25));
++      await invariant(f); await marketEmpty(f);
++      evidence.push({ case: "B1 SUPER 1000", provider: "900", company: "50", verifiersPool: "25", stakers: "20", burned: "5" });
++    });
++
++    it("B2 USDC mission 1000: provider 900 USDC, company 50 USDC, verifiers 25 USDC pool, stakers 20 USDC pool, 5 USDC buyback reserve", async function () {
++      const f = await loadFixture(baseFixture);
++      const ua = await f.usdc.getAddress(), e = await f.fd.currentEpoch(), id = await job(f, f.usdc, U(1000));
++      const [p0, t0] = await bals(f.usdc, [f.provider, f.treasury]); const sup0 = await f.token.totalSupply();
++      await pastWindow(f, id);
++      await expect(f.market.finalizeJob(id)).to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, U(900), U(100), 0n, U(20));
++      const [p1, t1] = await bals(f.usdc, [f.provider, f.treasury]);
++      expect(p1 - p0).to.equal(U(900)); expect(t1 - t0).to.equal(U(50));
++      expect((await f.fd.pools(VER, ua, e)).amount).to.equal(U(25));
++      expect((await f.fd.pools(STK, ua, e)).amount).to.equal(U(20));
++      expect(await f.fd.burnReserve(ua)).to.equal(U(5));
++      expect(await f.fd.liabilities(ua)).to.equal(U(50));
++      expect(await f.token.totalSupply()).to.equal(sup0); // no SUPER moved for a USDC mission
++      await invariant(f); await marketEmpty(f);
++    });
++
++    it("B3 rounding: odd amounts; every split part is floor(fee x share), stakers take the remainder; nothing lost or created", async function () {
++      const f = await loadFixture(baseFixture);
++      const ua = await f.usdc.getAddress(), e = await f.fd.currentEpoch();
++      const id = await job(f, f.usdc, 3333n); // 0.003333 USDC -> fee 333 units
++      await pastWindow(f, id);
++      await expect(f.market.finalizeJob(id)).to.emit(f.fd, "FeeDistributed").withArgs(id, ua, 333n, 166n, 83n, 68n, 16n, e);
++      expect(166n + 83n + 68n + 16n).to.equal(333n);
++      const id2 = await job(f, "SUPER", S(1000) + 7n); // fee = 100e18 + 0 (floor of 0.7 wei)
++      await pastWindow(f, id2);
++      const fee = ((S(1000) + 7n) * 1000n) / 10000n;
++      await expect(f.market.finalizeJob(id2)).to.emit(f.fd, "FeeDistributed").withArgs(id2, await f.token.getAddress(), fee, fee * 5000n / 10000n, fee * 2500n / 10000n, fee - fee * 5000n / 10000n - fee * 2500n / 10000n - fee * 500n / 10000n, fee * 500n / 10000n, e);
++      await invariant(f); await marketEmpty(f);
++    });
++
++    it("B4 property fuzz (400 random fees, SUPER and USDC, with/without treasury) on distribute(): parts sum to the fee and balance == liabilities", async function () {
++      const f = await loadFixture(baseFixture);
++      const id = await job(f, "SUPER", S(10)); // a bound mission (rules version) for termsOf
++      const m = await asSigner(await f.market.getAddress()), fdA = await f.fd.getAddress();
++      const ua = await f.usdc.getAddress(), ta = await f.token.getAddress();
++      let seed = ethers.id("fees-fuzz-seed-1"), n = 0;
++      for (let i = 0; i < 400; i++) {
++        seed = ethers.keccak256(seed); const r = BigInt(seed);
++        const isU = (r & 1n) === 0n, noT = (r & 6n) === 0n;
++        const mag = Number((r >> 8n) % (isU ? 30n : 25n)); // 10^0 .. 10^29 (USDC) / 10^24 (SUPER) magnitude
++        const fee = ((r >> 64n) % (10n ** BigInt(mag) + 1n));
++        const tok = isU ? f.usdc : f.token, tA = isU ? ua : ta, tre = noT ? ethers.ZeroAddress : f.treasury.address;
++        if (isU) await f.usdc.mint(fdA, fee); else await f.token.connect(f.admin).transfer(fdA, fee);
++        const rc = await (await f.fd.connect(m).distribute(id, tA, fee, tre)).wait();
++        const ev = rc.logs.map((l) => { try { return f.fd.interface.parseLog(l); } catch { return null; } }).find((x) => x && x.name === "FeeDistributed");
++        const { toTreasury, toVerifiers, toStakers, toBurn } = ev.args;
++        expect(toTreasury + toVerifiers + toStakers + toBurn).to.equal(fee);
++        const effT = (noT && !isU) ? 0n : fee * 5000n / 10000n; // zero treasury: SUPER -> stakers; USDC -> fallbackTreasury
++        expect(toTreasury).to.equal(effT);
++        expect(toVerifiers).to.equal(fee * 2500n / 10000n);
++        expect(toBurn).to.equal(fee * 500n / 10000n);
++        expect(await tok.balanceOf(fdA)).to.equal(await f.fd.liabilities(tA));
++        n++;
++      }
++      evidence.push({ case: "B4 fuzz distribute()", iterations: n, result: "all parts sum to fee; balance == liabilities" });
++    });
++
++    it("B5 zero treasury: SUPER -> its share goes to stakers (previous rule); USDC -> fallback treasury (admin)", async function () {
++      const f = await loadFixture(baseFixture);
++      await f.market.setTreasury(ethers.ZeroAddress);
++      const id = await job(f, "SUPER", S(1000)), id2 = await job(f, f.usdc, U(1000));
++      await pastWindow(f, id2);
++      await expect(f.market.finalizeJob(id)).to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, S(900), S(100), S(5), S(70));
++      const a0 = await f.usdc.balanceOf(f.admin.address);
++      await f.market.finalizeJob(id2);
++      expect((await f.usdc.balanceOf(f.admin.address)) - a0).to.equal(U(50));
++      await invariant(f); await marketEmpty(f);
++    });
++
++    it("B6 a reverting (blacklisted) company address can NOT block a payment: share is credited, withdrawable later by anyone to that address", async function () {
++      const f = await loadFixture(baseFixture);
++      const bl = await (await ethers.getContractFactory("MockBlacklistUSDC")).deploy(); const ba = await bl.getAddress();
++      await f.market.setPaymentToken(ba, true, U(1000000), SPU);
++      await bl.mint(f.creator.address, U(5000)); await bl.connect(f.creator).approve(await f.market.getAddress(), ethers.MaxUint256);
++      const id = await job(f, bl, U(1000));
++      await bl.setBlacklisted(f.treasury.address, true);
++      await pastWindow(f, id);
++      await expect(f.market.finalizeJob(id)).to.emit(f.fd, "TreasuryCredited").withArgs(id, f.treasury.address, U(50));
++      expect(await bl.balanceOf(f.provider.address)).to.equal(U(900));
++      expect(await f.fd.treasuryOwed(ba, f.treasury.address)).to.equal(U(50));
++      await invariant(f, [bl]);
++      await expect(f.fd.connect(f.outsider).withdrawTreasury(ba, f.treasury.address)).to.be.revertedWith("blacklisted");
++      await bl.setBlacklisted(f.treasury.address, false);
++      await expect(f.fd.connect(f.outsider).withdrawTreasury(ba, f.treasury.address)).to.emit(f.fd, "TreasuryWithdrawn").withArgs(ba, f.treasury.address, U(50));
++      expect(await bl.balanceOf(f.treasury.address)).to.equal(U(50));
++      await expect(f.fd.withdrawTreasury(ba, f.treasury.address)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      await invariant(f, [bl]);
++    });
++
++    it("B7 fee 0 % still works (no-op split)", async function () {
++      const f = await loadFixture(baseFixture);
++      await f.terms.setParams({ ...PF, feeBps: 0 });
++      const id = await job(f, f.usdc, U(1000)); await pastWindow(f, id);
++      const p0 = await f.usdc.balanceOf(f.provider.address);
++      await expect(f.market.finalizeJob(id)).to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, U(1000), 0n, 0n, 0n);
++      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(1000));
++      await invariant(f); await marketEmpty(f);
++    });
++  });
++
++  describe("C. Verifiers' 2.5 %: only ACTIVE verifiers", function () {
++    it("C1 only checked-in verifiers share the epoch pool, by bond; a registered verifier who did not check in gets nothing; no double claim; no claim of the running epoch", async function () {
++      const f = await loadFixture(baseFixture);
++      const [a, b, c] = f.vs; const ta = await f.token.getAddress();
++      const e = await f.fd.currentEpoch();
++      await f.fd.connect(a).checkIn(); await f.fd.connect(a).checkIn(); // repeated check-in: no double count
++      await f.fd.connect(b).checkIn();
++      expect(await f.fd.verifierWeight(e)).to.equal(BONDS[0] + BONDS[1]);
++      await expect(f.fd.connect(f.outsider).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      const id = await job(f, "SUPER", S(1000)); await finalize(f, id);
++      await expect(f.fd.connect(a).claim(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim"); // running epoch
++      await nextEpoch(f);
++      expect(await f.fd.verifierClaimable(ta, e, a.address)).to.equal(S(10)); // 25 x 2000 / 5000
++      await expect(f.fd.connect(a).claim(VER, ta, e)).to.emit(f.fd, "Claimed").withArgs(VER, ta, e, a.address, S(10));
++      await expect(f.fd.connect(b).claim(VER, ta, e)).to.emit(f.fd, "Claimed").withArgs(VER, ta, e, b.address, S(15));
++      await expect(f.fd.connect(c).claim(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      await expect(f.fd.connect(a).claim(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      await invariant(f);
++      evidence.push({ case: "C1 active vs dormant", poolSUPER: "25", activeA_bond2000: "10", activeB_bond3000: "15", registeredNoCheckIn: "0" });
++    });
++
++    it("C2 a juror who misses a draw (no reveal) loses this epoch's share and cannot check in for `inactivityEpochs`; SUPER penalty unchanged", async function () {
++      const f = await loadFixture(baseFixture);
++      const ua = await f.usdc.getAddress(), e = await f.fd.currentEpoch();
++      for (const v of f.vs) await f.fd.connect(v).checkIn();
++      const totalW = await f.fd.verifierWeight(e);
++      const id = await job(f, f.usdc, U(1000));
++      await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("c2"));
++      const c = await seat(f, id);
++      const missed = c[2], missedBond = (await f.market.verifiers(missed)).bond;
++      await vote(f, id, [true, true, null]);
++      await f.market.resolveDispute(id); await pastWindow(f, id);
++      const sup0 = await f.token.totalSupply();
++      await expect(f.market.finalizeDispute(id)).to.emit(f.fd, "VerifierSuspended").withArgs(missed, e, e + 2n);
++      expect((await f.market.verifiers(missed)).bond).to.equal(missedBond - S(100)); // unchanged V3 penalty (SUPER)
++      expect(sup0 - (await f.token.totalSupply())).to.equal(S(100)); // penalty burned; USDC dispute: no SUPER fee burn
++      expect(await f.fd.checkedIn(e, missed)).to.equal(0n);
++      expect(await f.fd.verifierWeight(e)).to.equal(totalW - missedBond);
++      await nextEpoch(f);
++      await expect(f.fd.connect(await ethers.getSigner(missed)).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      await expect(f.fd.connect(await ethers.getSigner(missed)).claim(VER, ua, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      let sum = 0n;
++      for (const v of f.vs) if (v.address !== missed) {
++        const w = await f.fd.checkedIn(e, v.address), exp = (U(25) * w) / (totalW - missedBond);
++        expect(await f.fd.verifierClaimable(ua, e, v.address)).to.equal(exp);
++        await f.fd.connect(v).claim(VER, ua, e); sum += exp;
++      }
++      expect(sum).to.be.at.most(U(25)); expect(U(25) - sum).to.be.lessThan(10n); // only floor dust stays
++      await nextEpoch(f);
++      await f.fd.connect(await ethers.getSigner(missed)).checkIn(); // suspension over
++      await invariant(f); await marketEmpty(f);
++      evidence.push({ case: "C2 missed draw", suspendedFromEpoch: e.toString(), canCheckInAgainAt: (e + 2n).toString(), distributedToOthersUSDCunits: sum.toString() });
++    });
++
++    it("C3 leaving the registry forfeits the running epoch and suspends check-in; claim requires being registered", async function () {
++      const f = await loadFixture(baseFixture);
++      const ta = await f.token.getAddress(), v = f.vs[3], e = await f.fd.currentEpoch();
++      await f.fd.connect(v).checkIn(); await f.fd.connect(f.vs[4]).checkIn();
++      const id = await job(f, "SUPER", S(1000)); await finalize(f, id);
++      await expect(f.market.connect(v).exitVerifier()).to.emit(f.fd, "VerifierSuspended").withArgs(v.address, e, e + 2n);
++      expect(await f.fd.verifierWeight(e)).to.equal(BONDS[4]);
++      await f.market.connect(v).registerVerifierWithStake(S(2000)); // comes back immediately
++      await nextEpoch(f);
++      await expect(f.fd.connect(v).claim(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      await expect(f.fd.connect(v).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      await expect(f.fd.connect(f.vs[4]).claim(VER, ta, e)).to.emit(f.fd, "Claimed").withArgs(VER, ta, e, f.vs[4].address, S(25));
++      // claim requires registration at claim time
++      const e2 = await f.fd.currentEpoch(); await f.fd.connect(f.vs[5]).checkIn();
++      await finalize(f, await job(f, "SUPER", S(1000)));
++      await nextEpoch(f);
++      await f.market.connect(f.vs[5]).exitVerifier();
++      expect(await f.fd.verifierClaimable(ta, e2, f.vs[5].address)).to.equal(0n);
++      await invariant(f);
++    });
++
++    it("C4 rollover: an epoch with no active verifier rolls at once; otherwise only after the claim window; claims stop after rollover", async function () {
++      const f = await loadFixture(baseFixture);
++      const ta = await f.token.getAddress(), e = await f.fd.currentEpoch();
++      await finalize(f, await job(f, "SUPER", S(1000)));
++      await expect(f.fd.rollover(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "TooEarly"); // running epoch
++      const e1 = await nextEpoch(f);
++      await expect(f.fd.rollover(VER, ta, e)).to.emit(f.fd, "RolledOver").withArgs(VER, ta, e, e1, S(25));
++      expect((await f.fd.pools(VER, ta, e1)).amount).to.equal(S(25));
++      await expect(f.fd.rollover(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "TooEarly");
++      await f.fd.connect(f.vs[0]).checkIn(); await f.fd.connect(f.vs[1]).checkIn();
++      await nextEpoch(f);
++      await f.fd.connect(f.vs[0]).claim(VER, ta, e1); // 10 of 25
++      await expect(f.fd.rollover(VER, ta, e1)).to.be.revertedWithCustomError(f.fd, "TooEarly"); // within claim window (2)
++      await nextEpoch(f); await expect(f.fd.rollover(VER, ta, e1)).to.be.revertedWithCustomError(f.fd, "TooEarly");
++      const cur = await nextEpoch(f);
++      await expect(f.fd.rollover(VER, ta, e1)).to.emit(f.fd, "RolledOver").withArgs(VER, ta, e1, cur, S(15));
++      await expect(f.fd.connect(f.vs[1]).claim(VER, ta, e1)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      await invariant(f);
++    });
++  });
++
++  describe("D. Stakers' 2 % on USDC missions (paid in USDC)", function () {
++    it("D1 claim by stake held during the WHOLE epoch (min of start/end), denominator = total stake at start; late staker gets 0; leftovers roll", async function () {
++      const f = await loadFixture(baseFixture);
++      const ua = await f.usdc.getAddress();
++      await time.increase(5); const e = await nextEpoch(f); await time.increase(5);
++      await f.staking.connect(f.outsider).stake(S(50000)); // joins mid-epoch
++      await f.staking.connect(f.vs[9]).requestUnstake(S(5000)); // 10000 -> 5000 during the epoch
++      await finalize(f, await job(f, f.usdc, U(1000)));
++      await nextEpoch(f);
++      const tS = await f.fd.epochStart(e), total = await f.staking.getPastTotalSupply(tS);
++      expect(total).to.equal(S(20000) + S(100000));
++      let sum = 0n;
++      for (const a of [f.provider, ...f.vs]) {
++        const exp = (U(20) * (a === f.vs[9] ? S(5000) : await f.staking.getPastVotes(a.address, tS))) / total;
++        expect(await f.fd.stakerClaimable(ua, e, a.address)).to.equal(exp);
++        await expect(f.fd.connect(a).claim(STK, ua, e)).to.emit(f.fd, "Claimed").withArgs(STK, ua, e, a.address, exp);
++        sum += exp;
++      }
++      await expect(f.fd.connect(f.outsider).claim(STK, ua, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
++      expect(sum).to.be.at.most(U(20));
++      expect((await f.fd.pools(STK, ua, e)).claimed).to.equal(sum);
++      await nextEpoch(f); await nextEpoch(f); const cur = await nextEpoch(f);
++      await expect(f.fd.rollover(STK, ua, e)).to.emit(f.fd, "RolledOver").withArgs(STK, ua, e, cur, U(20) - sum);
++      await invariant(f);
++      evidence.push({ case: "D1 stakers USDC", poolUnits: U(20), claimedUnits: sum, lateStaker: "0", partialUnstaker: "min(start,end)" });
++    });
++  });
++
++  describe("E. Buyback-and-burn reserve (USDC 0.5 % -> SUPER -> burned)", function () {
++    async function withReserve() {
++      const f = await baseFixture();
++      await finalize(f, await job(f, f.usdc, U(1000))); // reserve = 5 USDC
++      const router = await (await ethers.getContractFactory("MockBuybackRouter")).deploy(await f.token.getAddress(), 10n ** 30n); // 1 USDC -> 1 SUPER
++      await f.token.transfer(await router.getAddress(), S(1000));
++      return { ...f, router };
++    }
++    it("E1 disabled by default (no router, no price floor), keeper/governance only, amount and deadline checked", async function () {
++      const f = await loadFixture(withReserve);
++      const ua = await f.usdc.getAddress(), dl = BigInt(await time.latest()) + 600n;
++      await expect(f.fd.swapAndBurn(ua, U(5), 0, dl)).to.be.revertedWithCustomError(f.fd, "InvalidParams"); // no router
++      await f.fd.setBuyback(f.relayer.address, await f.router.getAddress());
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(5), 0, dl)).to.be.revertedWithCustomError(f.fd, "InvalidParams"); // no floor
++      await f.fd.setMinSuperPerUnit(ua, 8n * 10n ** 29n); // floor 0.8 SUPER per USDC
++      await expect(f.fd.connect(f.outsider).swapAndBurn(ua, U(5), 0, dl)).to.be.revertedWithCustomError(f.fd, "NotAllowed");
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(6), 0, dl)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, 0, 0, dl)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(5), 0, BigInt(await time.latest()) - 1n)).to.be.revertedWithCustomError(f.fd, "Expired");
++      await expect(f.fd.connect(f.relayer).swapAndBurn(await f.token.getAddress(), 1, 0, dl)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
++    });
++    it("E2 good swap: exactly the SUPER received is burned, reserve and liabilities drop, router allowance reset to 0", async function () {
++      const f = await loadFixture(withReserve);
++      const ua = await f.usdc.getAddress(), dl = BigInt(await time.latest()) + 600n;
++      await f.fd.setBuyback(f.relayer.address, await f.router.getAddress()); await f.fd.setMinSuperPerUnit(ua, 8n * 10n ** 29n);
++      const sup0 = await f.token.totalSupply();
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(5), S(4), dl)).to.emit(f.fd, "BoughtBackAndBurned").withArgs(ua, U(5), S(5));
++      expect(sup0 - (await f.token.totalSupply())).to.equal(S(5));
++      expect(await f.fd.burnReserve(ua)).to.equal(0n);
++      expect(await f.usdc.allowance(await f.fd.getAddress(), await f.router.getAddress())).to.equal(0n);
++      await invariant(f);
++    });
++    it("E3 slippage / sandwich protection: governance floor overrides a 0 minimum; bad price, over-pull and reentrancy all revert; partial fill keeps the rest", async function () {
++      const f = await loadFixture(withReserve);
++      const ua = await f.usdc.getAddress(), dl = BigInt(await time.latest()) + 600n;
++      await f.fd.setBuyback(f.relayer.address, await f.router.getAddress()); await f.fd.setMinSuperPerUnit(ua, 8n * 10n ** 29n);
++      await f.router.setRate(5n * 10n ** 29n); await f.router.setIgnoreMinOut(true); // manipulated price, broken router
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(5), 0, dl)).to.be.revertedWithCustomError(f.fd, "Slippage"); // floor 4 SUPER > 2.5
++      await f.router.setRate(9n * 10n ** 29n);
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(5), S(5), dl)).to.be.revertedWithCustomError(f.fd, "Slippage"); // caller min 5 > 4.5
++      await f.router.setRate(10n ** 30n); await f.router.setIgnoreMinOut(false);
++      await f.router.setTryPullMore(true);
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(5), 0, dl)).to.be.revertedWithCustomError(f.usdc, "ERC20InsufficientAllowance");
++      await f.router.setTryPullMore(false); await f.router.setReenter(true);
++      await f.fd.connect(f.relayer).swapAndBurn(ua, U(1), 0, dl); // router requires its reentrant call to FAIL
++      expect(await f.router.lastReenterOk()).to.equal(false);
++      await f.router.setReenter(false); await f.router.setPullBps(5000); await f.fd.setMinSuperPerUnit(ua, 4n * 10n ** 29n); // floor checked on the FULL amountIn
++      await expect(f.fd.connect(f.relayer).swapAndBurn(ua, U(2), 0, dl)).to.emit(f.fd, "BoughtBackAndBurned").withArgs(ua, U(1), S(1));
++      expect(await f.fd.burnReserve(ua)).to.equal(U(3)); // 5 - 1 - 1(spent of 2), the unspent 1 went back
++      await invariant(f);
++    });
++  });
++
++  describe("F. Client contest bond in USDC (verifier deposits stay SUPER)", function () {
++    it("F1 client contests in USDC and LOSES: bond 100 USDC, 3 jurors x 30 USDC, 10 USDC to majority (dust -> reserve), provider paid 900 + split", async function () {
++      const f = await loadFixture(baseFixture);
++      const ua = await f.usdc.getAddress(), id = await job(f, f.usdc, U(1000));
++      const c0 = await f.usdc.balanceOf(f.creator.address), p0 = await f.usdc.balanceOf(f.provider.address);
++      await expect(f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("f1"))).to.emit(f.market, "JobChallenged");
++      const d = await f.market.disputes(id);
++      expect([d.bond, d.voteFee, d.penalty, await f.market.bondRate(id)]).to.deep.equal([U(100), U(30), S(100), SPU]);
++      expect(c0 - (await f.usdc.balanceOf(f.creator.address))).to.equal(U(100));
++      const c = await seat(f, id); const j0 = await bals(f.usdc, c), js0 = await bals(f.token, c);
++      await vote(f, id, [true, true, true]); await f.market.resolveDispute(id); await pastWindow(f, id);
++      await f.market.finalizeDispute(id);
++      const j1 = await bals(f.usdc, c), js1 = await bals(f.token, c);
++      for (let i = 0; i < 3; i++) { expect(j1[i] - j0[i]).to.equal(U(30) + 3333333n); expect(js1[i]).to.equal(js0[i]); }
++      expect(await f.usdc.balanceOf(f.provider.address) - p0).to.equal(U(900));
++      expect(await f.fd.burnReserve(ua)).to.equal(U(5) + 1n); // 0.5 % + 1 unit of bond dust
++      expect(c0 - (await f.usdc.balanceOf(f.creator.address))).to.equal(U(100));
++      await invariant(f); await marketEmpty(f);
++      evidence.push({ case: "F1 USDC bond, client loses", bond: "100 USDC", perJuror: "30 USDC + 3.333333 USDC", dustToReserve: "0.000001 USDC" });
++    });
++
++    it("F2 client contests in USDC and WINS: full 1000 USDC refund, NO fee, 10 USDC back + 90 SUPER reimbursed from the provider's 200 SUPER stake + 11 SUPER", async function () {
++      const f = await loadFixture(baseFixture);
++      const id = await job(f, f.usdc, U(1000));
++      const c0 = await f.usdc.balanceOf(f.creator.address), cs0 = await f.token.balanceOf(f.creator.address), ps0 = await f.staking.balanceOf(f.provider.address);
++      await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("f2"));
++      const c = await seat(f, id); const j0 = await bals(f.usdc, c), js0 = await bals(f.token, c);
++      await vote(f, id, [false, false, false]); await f.market.resolveDispute(id); await pastWindow(f, id);
++      const sup0 = await f.token.totalSupply(), blk = await ethers.provider.getBlockNumber();
++      await f.market.finalizeDispute(id);
++      expect((await f.fd.queryFilter(f.fd.filters.FeeDistributed(), blk + 1)).length).to.equal(0); // no 10 %
++      expect((await f.usdc.balanceOf(f.creator.address)) - c0).to.equal(U(1000) - U(100) + U(10));
++      expect((await f.token.balanceOf(f.creator.address)) - cs0).to.equal(S(90) + S(11));
++      expect(ps0 - (await f.staking.balanceOf(f.provider.address))).to.equal(S(200));
++      const j1 = await bals(f.usdc, c), js1 = await bals(f.token, c), share = S(11) / 3n;
++      for (let i = 0; i < 3; i++) { expect(j1[i] - j0[i]).to.equal(U(30)); expect(js1[i] - js0[i]).to.equal(share); }
++      expect(sup0 - (await f.token.totalSupply())).to.equal(S(88) + (S(11) - share * 3n));
++      await invariant(f); await marketEmpty(f);
++      evidence.push({ case: "F2 USDC bond, client wins", refundUSDC: "1000", feeTaken: "0", bondBackUSDC: "10", reimbursedSUPER: "90 + 11" });
++    });
++
++    it("F3 USDC appeal by the provider (reversal): appeal bond 200 USDC, 5 appeal jurors x 30 USDC, 50 USDC back to appellant, round-0 majority penalized in SUPER", async function () {
++      const f = await loadFixture(baseFixture);
++      const id = await job(f, f.usdc, U(1000));
++      await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("f3"));
++      const c0 = await seat(f, id);
++      await vote(f, id, [false, false, true]); await f.market.resolveDispute(id);
++      const p0 = await f.usdc.balanceOf(f.provider.address), b0 = await Promise.all(c0.map(async (v) => (await f.market.verifiers(v)).bond));
++      await expect(f.market.connect(f.provider).appeal(id)).to.emit(f.market, "Appealed").withArgs(id, f.provider.address, U(200), anyUint());
++      expect(p0 - (await f.usdc.balanceOf(f.provider.address))).to.equal(U(200));
++      const c1 = await seat(f, id); expect(c1.length).to.equal(5);
++      const a0 = await bals(f.usdc, c1);
++      await vote(f, id, [true, true, true, true, true]); await f.market.resolveDispute(id);
++      const a1 = await bals(f.usdc, c1);
++      for (let i = 0; i < 5; i++) expect(a1[i] - a0[i]).to.equal(U(30) + U(2)); // vote fee + 10 USDC bond remainder / 5
++      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(-U(200) + U(50) + U(900));
++      for (let i = 0; i < 3; i++) expect((await f.market.verifiers(c0[i])).bond).to.equal(i < 2 ? b0[i] - S(100) : b0[i]);
++      await invariant(f); await marketEmpty(f);
++    });
++
++    it("F4 USDC appeal upheld: appeal bond remainder 50 USDC to the appeal majority; client refunded in full", async function () {
++      const f = await loadFixture(baseFixture);
++      const id = await job(f, f.usdc, U(1000));
++      const cr0 = await f.usdc.balanceOf(f.creator.address);
++      await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("f4"));
++      await seat(f, id); await vote(f, id, [false, false, true]); await f.market.resolveDispute(id);
++      await f.market.connect(f.provider).appeal(id);
++      const c1 = await seat(f, id); const a0 = await bals(f.usdc, c1);
++      await vote(f, id, [false, false, false, false, false]); await f.market.resolveDispute(id);
++      const a1 = await bals(f.usdc, c1);
++      for (let i = 0; i < 5; i++) expect(a1[i] - a0[i]).to.equal(U(30) + U(10));
++      expect((await f.usdc.balanceOf(f.creator.address)) - cr0).to.equal(U(910)); // after escrow: -100 bond, +1000 refund, +10 bond remainder
++      await invariant(f); await marketEmpty(f);
++    });
++
++    it("F5 SUPER bond path unchanged on a USDC mission (challengeJob), and challengeJobInPaymentToken on a SUPER mission == challengeJob", async function () {
++      const f = await loadFixture(baseFixture);
++      const id = await job(f, f.usdc, U(1000));
++      await f.market.connect(f.challenger).challengeJob(id, ethers.id("f5"));
++      const d = await f.market.disputes(id);
++      expect([d.bond, d.voteFee, await f.market.bondRate(id)]).to.deep.equal([S(100), S(30), 0n]);
++      const c = await seat(f, id); const js0 = await bals(f.token, c);
++      await vote(f, id, [true, true, true]); await f.market.resolveDispute(id); await pastWindow(f, id); await f.market.finalizeDispute(id);
++      const js1 = await bals(f.token, c); for (let i = 0; i < 3; i++) expect(js1[i] - js0[i]).to.equal(S(30) + S(10) / 3n);
++      const id2 = await job(f, "SUPER", S(1000));
++      await f.market.connect(f.challenger).challengeJobInPaymentToken(id2, ethers.id("f5b"));
++      const d2 = await f.market.disputes(id2);
++      expect([d2.bond, d2.voteFee, await f.market.bondRate(id2)]).to.deep.equal([S(100), S(30), 1n]);
++      const c2 = await seat(f, id2); await vote(f, id2, [false, false, false]); await f.market.resolveDispute(id2); await pastWindow(f, id2);
++      const ch0 = await f.token.balanceOf(f.challenger.address);
++      await f.market.finalizeDispute(id2);
++      expect((await f.token.balanceOf(f.challenger.address)) - ch0).to.equal(S(10) + S(90) + S(11));
++      await invariant(f); await marketEmpty(f);
++    });
++
++    it("F6 client wins on a SUPER mission too: full refund, no fee to the module", async function () {
++      const f = await loadFixture(baseFixture);
++      const id = await job(f, "SUPER", S(1000)); const c0 = await f.token.balanceOf(f.creator.address);
++      await f.market.connect(f.creator).challengeJob(id, ethers.id("f6"));
++      await seat(f, id); await vote(f, id, [false, false, true]); await f.market.resolveDispute(id); await pastWindow(f, id);
++      const blk = await ethers.provider.getBlockNumber();
++      await expect(f.market.finalizeDispute(id)).to.emit(f.market, "JobRefunded").withArgs(id, f.creator.address, S(1000));
++      expect((await f.fd.queryFilter(f.fd.filters.FeeDistributed(), blk + 1)).length).to.equal(0);
++      expect((await f.token.balanceOf(f.creator.address)) - c0).to.be.greaterThan(S(1000) - S(100)); // refund + bond back + reimbursements
++      await invariant(f); await marketEmpty(f);
++    });
++    it("F7 USDC bond and NO jury (failed Draw -> arbitration): provider-valid gives the 100 USDC bond to the provider; client-valid returns it to the client", async function () {
++      const f = await loadFixture(baseFixture);
++      const ids = [await job(f, f.usdc, U(1000)), await job(f, f.usdc, U(1000))];
++      for (const id of ids) await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("f7-" + id));
++      const dl = (await f.market.effectiveProtectedDeadline(ids[1])) + 1n; await time.increaseTo(dl);
++      for (const id of ids) await f.market.connect(f.outsider).resolveStale(id);
++      const p0 = await f.usdc.balanceOf(f.provider.address), c0 = await f.usdc.balanceOf(f.creator.address), cs0 = await f.token.balanceOf(f.creator.address);
++      await f.market.arbitrate(ids[0], true);
++      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(100) + U(900));
++      await f.market.arbitrate(ids[1], false);
++      expect((await f.usdc.balanceOf(f.creator.address)) - c0).to.equal(U(100) + U(1000));
++      expect((await f.token.balanceOf(f.creator.address)) - cs0).to.equal(S(20)); // 10 % of the 200 SUPER provider stake (no fee to reimburse)
++      await invariant(f); await marketEmpty(f);
++    });
++  });
++
++  describe("G. Reentrancy", function () {
++    it("G1 a token calling back during the fee split cannot re-enter the fee module nor the marketplace", async function () {
++      const f = await loadFixture(baseFixture);
++      const hook = await (await ethers.getContractFactory("MockHookToken")).deploy(); const ha = await hook.getAddress();
++      await f.market.setPaymentToken(ha, true, U(1000000), SPU);
++      await hook.mint(f.creator.address, U(10000)); await hook.connect(f.creator).approve(await f.market.getAddress(), ethers.MaxUint256);
++      const id = await job(f, hook, U(1000)), id2 = await job(f, hook, U(1000));
++      await pastWindow(f, id2);
++      await hook.setHook(await f.fd.getAddress(), f.fd.interface.encodeFunctionData("withdrawTreasury", [ha, f.treasury.address]));
++      await f.market.finalizeJob(id);
++      expect(await hook.lastHookOk()).to.equal(false); expect((await hook.lastHookRet()).slice(0, 10)).to.equal(REENTRANT);
++      await hook.setHook(await f.market.getAddress(), f.market.interface.encodeFunctionData("finalizeJob", [id2]));
++      await f.market.finalizeJob(id2); // id2 itself finalizes normally; the hook's re-entry attempt fails
++      expect((await f.market.jobs(id2)).status).to.equal(5n); // Finalized exactly once
++      expect(await hook.balanceOf(f.provider.address)).to.equal(U(1800));
++      expect(await hook.lastHookOk()).to.equal(false); expect((await hook.lastHookRet()).slice(0, 10)).to.equal(REENTRANT);
++      await invariant(f, [hook]);
++    });
++  });
++
++  describe("H. Randomized invariant run (seeded, reproducible)", function () {
++    for (const seedName of ["seed-A", "seed-B", "seed-C"]) {
++      it(`H ${seedName}: random missions (SUPER/USDC, odd budgets), check-ins, epochs, claims, rollovers -> balance == liabilities, claimed <= pool, dust bound`, async function () {
++        const f = await loadFixture(baseFixture);
++        const ta = await f.token.getAddress(), ua = await f.usdc.getAddress();
++        let seed = ethers.id(seedName); const rnd = (n) => { seed = ethers.keccak256(seed); return Number(BigInt(seed) % BigInt(n)); };
++        const stakers = [f.provider, ...f.vs]; let missions = 0, claims = 0;
++        for (let step = 0; step < 40; step++) {
++          const op = rnd(7);
++          if (op <= 1) {
++            const usd = rnd(2) === 0, amt = usd ? U(1 + rnd(3000)) + BigInt(rnd(999999)) : S(1 + rnd(3000)) + BigInt(rnd(1e9));
++            await finalize(f, await job(f, usd ? f.usdc : "SUPER", amt)); missions++;
++          } else if (op === 2) { await f.fd.connect(f.vs[rnd(10)]).checkIn().catch(() => {}); }
++          else if (op === 3) { await nextEpoch(f); }
++          else if (op === 4) { const cur = Number(await f.fd.currentEpoch()); if (cur > 0) { await f.fd.connect(f.vs[rnd(10)]).claim(VER, rnd(2) ? ta : ua, rnd(cur)).then(() => claims++).catch(() => {}); } }
++          else if (op === 5) { const cur = Number(await f.fd.currentEpoch()); if (cur > 0) { await f.fd.connect(stakers[rnd(11)]).claim(STK, ua, rnd(cur)).then(() => claims++).catch(() => {}); } }
++          else { const cur = Number(await f.fd.currentEpoch()); if (cur > 0) await f.fd.rollover(rnd(2), rnd(2) ? ta : ua, rnd(cur)).catch(() => {}); }
++          await invariant(f);
++        }
++        // drain: claim everything claimable for every past epoch, then check pools
++        const cur = Number(await nextEpoch(f));
++        for (let e = 0; e < cur; e++) {
++          for (const [kind, tok] of [[VER, ta], [VER, ua], [STK, ua]]) {
++            const who = kind === VER ? f.vs : stakers;
++            for (const a of who) await f.fd.connect(a).claim(kind, tok, e).then(() => claims++).catch(() => {});
++            const p = await f.fd.pools(kind, tok, e);
++            expect(p.claimed).to.be.at.most(p.amount);
++            if (kind === VER && !p.rolled && (await f.fd.verifierWeight(e)) > 0n) expect(p.amount - p.claimed).to.be.lessThan(11n); // floor dust only
++          }
++        }
++        await invariant(f); await marketEmpty(f);
++        evidence.push({ case: "H " + seedName, steps: 40, missions, claims, result: "invariants held" });
++      });
++    }
++  });
++});
++
++function anyUint() { return require("@nomicfoundation/hardhat-chai-matchers/withArgs").anyUint; }
+diff --git a/test/frozen-vrf.test.js b/test/frozen-vrf.test.js
+index 4030c26..0bdf9a1 100644
+--- a/test/frozen-vrf.test.js
++++ b/test/frozen-vrf.test.js
+@@ -100,7 +100,7 @@ describe('Frozen single VRF2.5 request: LOCAL MOCK ONLY, NO real VRF proof verif
+  it('actual MOCK subscription exhaustion never spends the marketplace budget or prevents filing',async()=>{
+   const f=await loadFixture(fxt);const sub=await f.engine.subscriptionId();await f.mock.controls(true,false); // separate forced rejection already covered; create genuinely unfunded module via factory below
+   const mock=await(await ethers.getContractFactory('LocalVrfCoordinatorMock')).deploy(),idSub=await mock.nextSubscription();await mock.createSubscription();
+-  const factory=await ethers.getContractFactory('SuperionJobMarketplaceV3');const market=await factory.deploy(await f.token.getAddress(),await f.staking.getAddress(),f.admin.address,f.admin.address,await f.safe.getAddress(),f.treasury.address,P,{coordinator:await mock.getAddress(),subscriptionId:idSub,keyHash:ethers.id('LOCAL_ONLY'),confirmations:3,callbackGasLimit:Number(CALLBACK_LIMIT),nativePayment:false});
++  const factory=await ethers.getContractFactory('SuperionJobMarketplaceV3');/*FEES-2026-11-26 adapted: fee module deployed first at the predicted market address*/const [dep0]=await ethers.getSigners(),n0=await ethers.provider.getTransactionCount(dep0.address),fd=await(await ethers.getContractFactory('SuperionFeeDistributor')).deploy(ethers.getCreateAddress({from:dep0.address,nonce:n0+1}),await f.token.getAddress(),await f.staking.getAddress());const market=await factory.deploy(await f.token.getAddress(),await f.staking.getAddress(),f.admin.address,f.admin.address,await f.safe.getAddress(),f.treasury.address,P,{coordinator:await mock.getAddress(),subscriptionId:idSub,keyHash:ethers.id('LOCAL_ONLY'),confirmations:3,callbackGasLimit:Number(CALLBACK_LIMIT),nativePayment:false},await fd.getAddress());
+   await mock.addConsumer(idSub,await market.drawEngine());await f.staking.grantRole(await f.staking.OPERATOR_ROLE(),await market.getAddress());for(const v of f.vs)await market.connect(v).registerVerifier();await f.token.connect(f.creator).approve(await market.getAddress(),ethers.MaxUint256);await f.token.connect(f.challenger).approve(await market.getAddress(),ethers.MaxUint256);
+   await market.connect(f.creator).createJob(S('1000'),3600,'unfunded');await market.connect(f.provider).assignJob(1);await market.connect(f.provider).submitResult(1,'ok');await market.connect(f.challenger).challengeJob(1,ethers.id('unfunded'));
+   const engine=await ethers.getContractAt('FrozenVrfDraw',await market.drawEngine());expect((await engine.status(1,0)).state).to.equal(4n);expect(await f.token.balanceOf(await market.getAddress())).to.equal(S('1100'));expect(await mock.credits(idSub)).to.equal(0n);expect(await engine.subscriptionId()).to.equal(idSub);expect(sub).to.be.greaterThan(0n);
+diff --git a/test/usdc-payment.test.js b/test/usdc-payment.test.js
+index b132e6f..58ddd19 100644
+--- a/test/usdc-payment.test.js
++++ b/test/usdc-payment.test.js
+@@ -147,7 +147,7 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
+     await f.market.connect(f.creator).createJobWithToken(uAddr, U(5000), 3600, "ok-cap");
+   });
+ 
+-  it("USDC job accepted: 1000 USDC paid -> 950 USDC provider, 50 USDC treasury, 0 burn/stSUPER, provider SUPER stake unlocked", async function () {
++  it("USDC job accepted: 1000 USDC paid -> 950 USDC provider, 25 USDC treasury + 25 USDC split in the fee module (FEES-2026-11-26), provider SUPER stake unlocked", async function () {
+     const f = await loadFixture(governedUsdcFixture);
+     const uAddr = await f.usdc.getAddress();
+     const mAddr = await f.market.getAddress();
+@@ -174,10 +174,11 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
+ 
+     await expect(f.market.finalizeJob(id))
+       .to.emit(f.market, "JobFinalized")
+-      .withArgs(id, f.provider.address, U(950), U(50), 0n, 0n);
++      .withArgs(id, f.provider.address, U(950), U(50), 0n, U(15)); // FEES-2026-11-26 adapted: stakers' USDC share = 15
+ 
+     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(950));
+-    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(50));
++    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
++    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));
+     expect(await f.usdc.balanceOf(mAddr)).to.equal(0n);
+     expect(await f.usdc.totalSupply()).to.equal(supplyBefore);
+     expect(await f.staking.lockedStake(f.provider.address)).to.equal(pLocked0);
+@@ -202,7 +203,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
+     await f.market.finalizeJob(id);
+ 
+     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(950));
+-    expect(await f.usdc.balanceOf(TL) - tlUsdc0).to.equal(U(50));
++    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
++    expect(await f.usdc.balanceOf(TL) - tlUsdc0).to.equal(U(25));
+     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
+   });
+ 
+@@ -267,7 +269,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
+     await f.market.finalizeDispute(id);
+ 
+     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(950));
+-    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(50));
++    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
++    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));
+     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
+     expect(await f.staking.lockedStake(f.provider.address)).to.equal(0n);
+   });
+@@ -359,7 +362,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
+     await time.increase(P.challengePeriod + 1);
+     await f.market.finalizeJob(id);
+     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(450)); // 90%
+-    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(50));  // 10%
++    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
++    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));  // 50 % of the 10 % fee
+ 
+     // With 0 verifiers, maxJobBudgetForToken is 0 and creation reverts JobTooLarge
+     for (const v of f.vs.slice(0, 3)) await f.market.connect(v).exitVerifier();
+diff --git a/test/v3.test.js b/test/v3.test.js
+index af8cb56..a88c8ae 100644
+--- a/test/v3.test.js
++++ b/test/v3.test.js
+@@ -134,7 +134,8 @@ describe("Superion V3 JobMarketplace", function () {
+       await expect(f.market.finalizeJob(id)).to.be.revertedWithCustomError(f.market, "TooEarly");
+       await time.increase(P0.challengePeriod + 1);
+       const p0 = await bal(f, f.provider), t0 = await bal(f, f.treasury);
+-      await expect(f.market.finalizeJob(id)).to.emit(f.market, "TreasuryPaid");
++      // FEES-2026-11-26 adapted: TreasuryPaid is now emitted by the fee module (same arguments)
++      await expect(f.market.finalizeJob(id)).to.emit(await ethers.getContractAt("SuperionFeeDistributor", await f.market.feeDistributor()), "TreasuryPaid");
+       const fee = S(1000) * 500n / BPS;
+       expect((await bal(f, f.provider)) - p0).to.equal(S(1000) - fee);
+       expect((await bal(f, f.treasury)) - t0).to.equal(fee * 5000n / BPS);

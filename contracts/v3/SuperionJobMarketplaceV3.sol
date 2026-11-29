@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../v2/ISuperToken.sol";
 import {FrozenVrfDraw} from "../vrf/FrozenVrfDraw.sol";
 import {MissionTerms} from "../terms/MissionTerms.sol";
+import {SuperionFeeDistributor} from "../fees/SuperionFeeDistributor.sol";
 
 interface IStakingV3 {
     function availableStake(address user) external view returns (uint256);
@@ -40,6 +41,9 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
     FrozenVrfDraw public immutable drawEngine;
     /// Rule history; each mission is bound to the version current at its creation.
     MissionTerms public immutable terms;
+    /// FEES-2026-11-26: fee split, verifier/staker reward pools and buyback-and-burn reserve. Separate contract
+    /// (EIP-170/EIP-3860 size limits), deployed just before this one for this exact address; immutable link.
+    SuperionFeeDistributor public immutable feeDistributor;
 
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
     bytes32 public constant ARBITER_ROLE = keccak256("ARBITER_ROLE");
@@ -50,8 +54,8 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
     uint256 public constant MAX_VERIFIERS = 200;
     uint256 public constant MAX_COMMITTEE = 15;
     uint256 public constant MAX_JOB_DURATION = 365 days;
-    uint256 public constant MIN_BOND_FLOOR = 1 ether / 1000;
-    uint256 public constant BLOCKHASH_WINDOW = 256; // Deprecated ABI constant; no active blockhash RNG.
+    // FEES-2026-11-26: duplicate MIN_BOND_FLOOR getter removed (EIP-170); the enforced floor is in MissionTerms (1e15).
+    // FEES-2026-11-26: deprecated BLOCKHASH_WINDOW getter (value 256, never used) removed to stay under EIP-170.
 
     ISuperToken public immutable superToken;
     IStakingV3 public immutable staking;
@@ -86,7 +90,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         uint8 round;         // 0 = first committee, 1 = appeal
         Phase phase;
         bool outcomeValid;   // round-0 majority result (when Decided)
-        uint64 entropyBlock; // Deprecated compatibility metadata; NEVER used for randomness.
+        uint64 entropyBlock; // Deprecated compatibility metadata; NEVER used for randomness. FEES-2026-11-26: no longer written (always 0; events still carry block.number).
         uint64 appealDeadline;
         bytes32 salt;
         uint256 bond;
@@ -144,6 +148,10 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
     // pause/unpause flip the representation using timestamp - anchor.
     uint256 private _clockAnchor;
     mapping(uint256 => uint256) private _protectedDeadline;
+    /// FEES-2026-11-26: 0 = dispute bonds in SUPER (challengeJob). Otherwise (challengeJobInPaymentToken) the bond,
+    /// appeal bond and vote fees of this dispute are in the job's payment token and this is the job's frozen
+    /// SUPER-per-unit rate (1 on a SUPER job, which is then identical to challengeJob).
+    mapping(uint256 => uint256) public bondRate;
 
     event TreasuryUpdated(address indexed treasury);
     event JobCreated(uint256 indexed jobId, address indexed creator, uint256 budget, uint16 feeBps, string jobURI);
@@ -188,10 +196,12 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
     error StakeReserved();
     error TokenNotAllowed();
 
-    constructor(address _superToken, address _staking, address admin, address pauser, address arbiter, address _treasury, MissionTerms.Params memory p, FrozenVrfDraw.Config memory vrf) {
+    constructor(address _superToken, address _staking, address admin, address pauser, address arbiter, address _treasury, MissionTerms.Params memory p, FrozenVrfDraw.Config memory vrf, SuperionFeeDistributor _feeDistributor) {
         drawEngine = new FrozenVrfDraw(vrf);
         terms = new MissionTerms(p);
         if (_superToken == address(0) || _staking == address(0) || admin == address(0)) revert InvalidParams();
+        if (_feeDistributor.market() != address(this) || address(_feeDistributor.superToken()) != _superToken || address(_feeDistributor.staking()) != _staking) revert InvalidParams();
+        feeDistributor = _feeDistributor;
         superToken = ISuperToken(_superToken);
         staking = IStakingV3(_staking);
         fallbackTreasury = admin;
@@ -299,6 +309,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
             v.bond = 0;
             staking.unlock(msg.sender, released);
         }
+        feeDistributor.onVerifierInactive(msg.sender); // FEES-2026-11-26: leaving forfeits the current verifier-fee epoch (after all state changes)
         emit VerifierExited(msg.sender, released);
     }
 
@@ -421,6 +432,16 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
     /// @param seedCommit any non-zero salt chosen by the challenger (kept for interface compatibility;
     ///        no reveal is needed any more). One challenge per job.
     function challengeJob(uint256 jobId, bytes32 seedCommit) external nonReentrant whenNotPaused {
+        _challenge(jobId, seedCommit, false);
+    }
+
+    /// FEES-2026-11-26: same as challengeJob, but the bond (and later the appeal bond and the vote fees of
+    /// this dispute) is paid in the job's payment token (e.g. USDC). Verifier deposits and penalties stay SUPER.
+    function challengeJobInPaymentToken(uint256 jobId, bytes32 seedCommit) external nonReentrant whenNotPaused {
+        _challenge(jobId, seedCommit, true);
+    }
+
+    function _challenge(uint256 jobId, bytes32 seedCommit, bool inToken) internal {
         Job storage j = jobs[jobId];
         Dispute storage d = disputes[jobId];
         if (j.status != Status.Completed || d.challenger != address(0)) revert InvalidState();
@@ -431,7 +452,15 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         // The existing protected Draw window / arbitration route handles shortages.
 
         (uint256 bond, uint256 penalty, uint256 voteFee, uint16 sv, uint16 sc) = terms.filing(jobId, jobSuperBudget[jobId]);
-        IERC20(address(superToken)).safeTransferFrom(msg.sender, address(this), bond);
+        address bt = address(superToken);
+        if (inToken) {
+            bt = jobPaymentToken[jobId]; // on a SUPER job: r == 1, identical to challengeJob
+            uint256 r = jobSuperBudget[jobId] / j.budget; // exact: jobSuperBudget = budget * superPerUnit (frozen at creation)
+            bondRate[jobId] = r;
+            bond = (bond + r - 1) / r; // round UP: the bond never covers less than the SUPER rule
+            voteFee = voteFee / r;     // round DOWN: bond >= voteFee * committeeSize still holds
+        }
+        IERC20(bt).safeTransferFrom(msg.sender, address(this), bond);
 
         d.challenger = msg.sender;
         d.bond = bond;
@@ -440,7 +469,6 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         d.salt = seedCommit;
         d.slashVerifierBps = sv;
         d.slashChallengerBps = sc;
-        d.entropyBlock = uint64(block.number);
         d.phase = Phase.Draw;
         j.status = Status.Disputed;
         emit JobChallenged(jobId, msg.sender, bond, seedCommit, block.number);
@@ -591,12 +619,11 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         // An appeal may be filed even without enough fresh, disjoint jurors.
         // Appeal bond arithmetic unchanged; inputs are the mission's bound rules.
         uint256 ab = terms.appealBond(jobId, d.bond, d.voteFee);
-        IERC20(address(superToken)).safeTransferFrom(msg.sender, address(this), ab);
+        IERC20(_bondToken(jobId)).safeTransferFrom(msg.sender, address(this), ab);
         d.appellant = msg.sender;
         d.appealBond = ab;
         d.round = 1;
         d.phase = Phase.Draw;
-        d.entropyBlock = uint64(block.number);
         emit Appealed(jobId, msg.sender, ab, block.number);
         _openDraw(jobId, d);
     }
@@ -648,7 +675,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
 
     // ------------------------------------------------------------------ settlement internals
     /// Pays the equal vote fee to every revealer of `round` out of `pot`; penalizes non-revealers.
-    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty)
+    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty, address bt)
         internal returns (uint256 potLeft, uint256 toBurn)
     {
         address[] storage committee = _committees[jobId][round];
@@ -662,11 +689,12 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
                 uint256 pay = fee < potLeft ? fee : potLeft;
                 if (pay > 0) {
                     potLeft -= pay;
-                    IERC20(address(superToken)).safeTransfer(v, pay);
+                    IERC20(bt).safeTransfer(v, pay);
                     emit VerifierFeePaid(jobId, v, pay);
                 }
             } else {
                 toBurn += _penalize(jobId, v, penalty);
+                feeDistributor.onVerifierInactive(v); // FEES-2026-11-26: missed draw => no share of the verifiers' fee pool for a while
             }
         }
     }
@@ -676,13 +704,13 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         for (uint256 i = 0; i < committee.length; ++i) if (memberVote[jobId][committee[i]] == vote) ++n;
     }
 
-    function _payWinners(uint256 jobId, uint256 round, uint8 vote, uint256 pool, uint256 winners) internal returns (uint256 dust) {
+    function _payWinners(uint256 jobId, uint256 round, uint8 vote, uint256 pool, uint256 winners, address tok) internal returns (uint256 dust) {
         if (pool == 0) return 0;
         address[] storage committee = _committees[jobId][round];
         uint256 share = pool / winners;
         for (uint256 i = 0; i < committee.length; ++i) {
             address v = committee[i];
-            if (memberVote[jobId][v] == vote) IERC20(address(superToken)).safeTransfer(v, share);
+            if (memberVote[jobId][v] == vote) IERC20(tok).safeTransfer(v, share);
         }
         return pool - share * winners;
     }
@@ -693,18 +721,20 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         drawEngine.close(jobId,d.round);
         uint256 dr = d.round; // deciding round
         uint8 win = providerValid ? 3 : 4;
-        uint256 toBurn;
+        uint256 toBurn;   // SUPER
+        uint256 tokBurn;  // bond token (SUPER or payment token) that would otherwise be burned
         uint256 burnPart;
+        address bt = _bondToken(jobId);
 
         uint256 bondLeft;
-        (bondLeft, burnPart) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty);
+        (bondLeft, burnPart) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty, bt);
         toBurn += burnPart;
         uint256 feesFromBond = d.bond - bondLeft;
         d.bond = 0;
 
         uint256 appealLeft;
         if (dr == 1) {
-            (appealLeft, burnPart) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty);
+            (appealLeft, burnPart) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty, bt);
             toBurn += burnPart;
             d.appealBond = 0;
             if (providerValid != d.outcomeValid) {
@@ -718,7 +748,7 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
                         if (memberVote[jobId][c0[i]] == wrong) toBurn += _penalize(jobId, c0[i], d.penalty);
                     }
                 }
-                if (appealLeft > 0) IERC20(address(superToken)).safeTransfer(d.appellant, appealLeft);
+                if (appealLeft > 0) IERC20(bt).safeTransfer(d.appellant, appealLeft);
                 appealLeft = 0;
             }
         }
@@ -726,41 +756,51 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         uint256 winners = _countVotes(jobId, dr, win);
         // upheld appeal: appeal bond remainder rewards the appeal majority (burned if none)
         if (appealLeft > 0) {
-            if (winners > 0) toBurn += _payWinners(jobId, 1, win, appealLeft, winners);
-            else toBurn += appealLeft;
+            if (winners > 0) tokBurn += _payWinners(jobId, 1, win, appealLeft, winners, bt);
+            else tokBurn += appealLeft;
         }
 
         if (providerValid) {
             // challenger lost: bond remainder = coherence reward for the deciding majority
-            if (winners > 0) toBurn += _payWinners(jobId, dr, win, bondLeft, winners);
-            else if (bondLeft > 0) IERC20(address(superToken)).safeTransfer(j.provider, bondLeft);
+            if (winners > 0) tokBurn += _payWinners(jobId, dr, win, bondLeft, winners, bt);
+            else if (bondLeft > 0) IERC20(bt).safeTransfer(j.provider, bondLeft);
             emit DisputeResolved(jobId, true, byArbiter);
             _payProvider(jobId, j);
         } else {
-            toBurn += _slashAndReimburse(jobId, j, d, bondLeft, feesFromBond, winners, win);
+            toBurn += _slashAndReimburse(jobId, j, d, bondLeft, feesFromBond, winners, win, bt);
             emit DisputeResolved(jobId, false, byArbiter);
             _refundCreator(jobId, j);
+        }
+        // FEES-2026-11-26: payment-token amounts cannot be burned as SUPER: they go to the buyback-and-burn reserve.
+        if (bt == address(superToken)) toBurn += tokBurn;
+        else if (tokBurn > 0) {
+            IERC20(bt).safeTransfer(address(feeDistributor), tokBurn);
+            feeDistributor.addBurnReserve(bt, tokBurn);
         }
         _burn(toBurn);
     }
 
-    function _slashAndReimburse(uint256 jobId, Job storage j, Dispute storage d, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win)
+    function _slashAndReimburse(uint256 jobId, Job storage j, Dispute storage d, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
         internal returns (uint256 burnedSlash)
     {
-        uint256 toChallenger = bondLeft;
+        uint256 toChallenger; // SUPER
         uint256 slashAmt = j.lockedStake;
         j.lockedStake = 0;
         if (slashAmt > 0) {
             staking.slash(j.provider, slashAmt);
+            // FEES-2026-11-26: vote fees paid from a payment-token bond are reimbursed in SUPER at the job's frozen rate.
+            uint256 r = bondRate[jobId];
+            if (r != 0) feesFromBond *= r;
             uint256 reimb = feesFromBond < slashAmt ? feesFromBond : slashAmt;
             uint256 rest = slashAmt - reimb;
             uint256 cShare = (rest * d.slashChallengerBps) / BPS;
             uint256 vShare = winners > 0 ? (rest * d.slashVerifierBps) / BPS : 0;
             burnedSlash = rest - cShare - vShare;
             toChallenger += reimb + cShare;
-            if (vShare > 0) burnedSlash += _payWinners(jobId, d.round, win, vShare, winners);
+            if (vShare > 0) burnedSlash += _payWinners(jobId, d.round, win, vShare, winners, address(superToken));
             emit ProviderSlashed(jobId, j.provider, slashAmt, burnedSlash);
         }
+        if (bondLeft > 0) IERC20(bt).safeTransfer(d.challenger, bondLeft); // bond remainder, in the bond token
         if (toChallenger > 0) IERC20(address(superToken)).safeTransfer(d.challenger, toChallenger);
     }
 
@@ -785,25 +825,14 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
 
         address pt = jobPaymentToken[jobId];
         address t = j.treasury;
-        bool isSuper = pt == address(superToken);
         uint256 fee = (budget * j.feeBps) / BPS;
-        uint256 burned = isSuper ? (fee * j.burnShareBps) / BPS : 0;
-        if (!isSuper && t == address(0)) t = fallbackTreasury;
-        uint256 toTreasury = t == address(0) ? 0 : (isSuper ? (fee * j.treasuryShareBps) / BPS : fee);
-        uint256 toStakers = isSuper ? fee - burned - toTreasury : 0;
-        uint256 payout = budget - fee;
-
-        IERC20(pt).safeTransfer(j.provider, payout);
-        _burn(burned);
-        if (toTreasury > 0) {
-            IERC20(pt).safeTransfer(t, toTreasury);
-            emit TreasuryPaid(jobId, t, toTreasury);
-        }
-        if (toStakers > 0) {
-            IERC20(address(superToken)).forceApprove(address(staking), toStakers);
-            staking.depositRewards(toStakers);
-        }
-        emit JobFinalized(jobId, j.provider, payout, fee, burned, toStakers);
+        // FEES-2026-11-26: the whole fee goes to the module, which splits it with the mission's frozen shares
+        // (company / active verifiers / stakers / burn). burned = SUPER burned now; toStakers = stakers' share.
+        // The module applies the previous zero-treasury rule (SUPER: to stakers; other token: fallbackTreasury).
+        IERC20(pt).safeTransfer(j.provider, budget - fee);
+        IERC20(pt).safeTransfer(address(feeDistributor), fee); // a 0 fee is a no-op transfer and a no-op split
+        (uint256 burned, uint256 toStakers) = feeDistributor.distribute(jobId, pt, fee, t);
+        emit JobFinalized(jobId, j.provider, budget - fee, fee, burned, toStakers);
     }
 
     function _unlockProvider(Job storage j) internal {
@@ -820,6 +849,10 @@ contract SuperionJobMarketplaceV3 is AccessControl, ReentrancyGuard, Pausable {
         j.status = Status.Refunded;
         IERC20(jobPaymentToken[jobId]).safeTransfer(j.creator, amount);
         emit JobRefunded(jobId, j.creator, amount);
+    }
+
+    function _bondToken(uint256 jobId) internal view returns (address) {
+        return bondRate[jobId] == 0 ? address(superToken) : jobPaymentToken[jobId];
     }
 
     function _burn(uint256 amount) internal {

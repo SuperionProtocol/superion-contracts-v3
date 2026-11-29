@@ -134,7 +134,8 @@ describe("Superion V3 JobMarketplace", function () {
       await expect(f.market.finalizeJob(id)).to.be.revertedWithCustomError(f.market, "TooEarly");
       await time.increase(P0.challengePeriod + 1);
       const p0 = await bal(f, f.provider), t0 = await bal(f, f.treasury);
-      await expect(f.market.finalizeJob(id)).to.emit(f.market, "TreasuryPaid");
+      // FEES-2026-11-26 adapted: TreasuryPaid is now emitted by the fee module (same arguments)
+      await expect(f.market.finalizeJob(id)).to.emit(await ethers.getContractAt("SuperionFeeDistributor", await f.market.feeDistributor()), "TreasuryPaid");
       const fee = S(1000) * 500n / BPS;
       expect((await bal(f, f.provider)) - p0).to.equal(S(1000) - fee);
       expect((await bal(f, f.treasury)) - t0).to.equal(fee * 5000n / BPS);

@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "chainId": 84532,
+  "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+  "mainnetSafeUntouched": "0xB633ae886bbb0939E0cB7130be0D367CED9f87D4",
+  "executedNonce": 4,
+  "nonceAfter": "5",
+  "didNotExecuteTimelock": true,
+  "safeTxHash": "0x59291ddf49b4011520f8f99b1426a588340f37373e5556136f2e104b366fe0a9",
+  "txHash": "0x4bbd988e1ce258edef8a001facdfadafd7ff9efac963c03097c35a063161b4c2",
+  "blockNumber": 63886322,
+  "blockTimestamp": 1795699133,
+  "executedAtZurich": "jeudi, 26 novembre 2026 à 14:18:53 UTC+1",
+  "executor": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "signaturesUsed": [
+    {
+      "owner": "0xCbbe3094345D4aB47dD6e23bcD893927566B6938",
+      "method": "EIP712"
+    },
+    {
+      "owner": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "method": "ETH_SIGN"
+    }
+  ],
+  "gasUsed": "102992",
+  "vrfCoordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+  "vrfSubscriptionId": "3790719523823304257939090255427224475723300577660448320862863492428949830909",
+  "vrfOwnerBefore": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "vrfOwnerAfter": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+}

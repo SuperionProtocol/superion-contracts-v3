@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "chainId": 84532,
+  "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+  "mainnetSafeUntouched": "0xB633ae886bbb0939E0cB7130be0D367CED9f87D4",
+  "executedNonce": 3,
+  "nonceAfter": "4",
+  "didNotExecuteNonce4": true,
+  "safeTxHash": "0x030b86c152f59d5a9761a0d5649e6225735ae6194ea159e2bdd91f7cbe18c8a6",
+  "txHash": "0xee0f26d829d09134e86a2e0759ff93b7c2f4676e52498e145ea4c208d863c427",
+  "blockNumber": 63871390,
+  "blockTimestamp": 1795696146,
+  "executedAtZurich": "jeudi, 26 novembre 2026 à 13:29:06 UTC+1",
+  "executor": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "signaturesUsed": [
+    {
+      "owner": "0xCbbe3094345D4aB47dD6e23bcD893927566B6938",
+      "method": "EIP712"
+    },
+    {
+      "owner": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "method": "ETH_SIGN"
+    }
+  ],
+  "gasUsed": "132140"
+}

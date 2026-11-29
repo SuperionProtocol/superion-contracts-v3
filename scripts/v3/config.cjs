@@ -29,6 +29,7 @@ const MARKETPLACE_V3_PARAMS_TESTNET = {
   maxPenalty: S(1000),
   minVoteFee: S(10),
   maxVoteFee: S(5000),
+  verifierShareBps: 0,         // FEES-2026-11-26 : nouveau champ (part des vérificateurs actifs) ; 0 = ancien partage inchangé
 };
 
 // Mainnet : fenêtres réalistes (jours) ; arbitrationWindow (14 j) > chemin Governor+Timelock (~8 j).
@@ -58,5 +59,18 @@ const MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL = {
   maxVoteFee: S(10000),
 };
 
+// Décisions de Mensur du 26 novembre 2026 (COPIE LOCALE, testnet seulement) :
+// frais 10 % = 5 % entreprise + 2,5 % vérificateurs actifs + 2 % stakers (reste) + 0,5 % brûlé ; caution prestataire 20 %.
+// Ex. mission 1 000 : frais 100 = entreprise 50 + vérificateurs 25 + stakers 20 + brûlé 5 ; prestataire 900.
+const MARKETPLACE_V3_PARAMS_FEES_2026_11_26 = {
+  ...MARKETPLACE_V3_PARAMS_TESTNET,
+  feeBps: 1000,                // 10 % (= plafond MAX_FEE_BPS)
+  treasuryShareBps: 5000,      // 50 % des frais = 5 % de la mission (plafond dur 50 %)
+  verifierShareBps: 2500,      // 25 % des frais = 2,5 % de la mission
+  burnShareBps: 500,           // 5 % des frais = 0,5 % de la mission
+  // stakers = reste = 20 % des frais = 2 % de la mission
+  providerStakeBps: 2000,      // caution du prestataire 20 % (paramètre de gouvernance, pas de code)
+};
+
 const PARAM_ORDER = Object.keys(MARKETPLACE_V3_PARAMS_TESTNET);
-module.exports = { MARKETPLACE_V3_PARAMS_TESTNET, MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL, PARAM_ORDER };
+module.exports = { MARKETPLACE_V3_PARAMS_TESTNET, MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL, MARKETPLACE_V3_PARAMS_FEES_2026_11_26, PARAM_ORDER };

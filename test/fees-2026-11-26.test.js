@@ -151,12 +151,13 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       const sub = await mock.nextSubscription(); await mock.createSubscription(); await mock.fundSubscription(sub, 10000);
       const cfg = { coordinator: await mock.getAddress(), subscriptionId: sub, keyHash: ethers.id("LOCAL_ONLY"), confirmations: 3, callbackGasLimit: 2500000, nativePayment: false };
       const F = await ethers.getContractFactory("SuperionJobMarketplaceV3");
+      const seatsA = await (await (await ethers.getContractFactory("SuperionMarketV3Seats")).deploy()).getAddress(); // ABSENT-VERIFIER-2026-11-29
       const tA = await f.token.getAddress(), sA = await f.staking.getAddress();
       const wrongMarket = await (await ethers.getContractFactory("SuperionFeeDistributor")).deploy(f.outsider.address, tA, sA);
-      await expect(F.deploy(tA, sA, f.admin.address, f.admin.address, f.admin.address, f.treasury.address, PF, cfg, await wrongMarket.getAddress())).to.be.revertedWithCustomError(F, "InvalidParams");
+      await expect(F.deploy(tA, sA, f.admin.address, f.admin.address, f.admin.address, f.treasury.address, PF, cfg, await wrongMarket.getAddress(), seatsA)).to.be.revertedWithCustomError(F, "InvalidParams");
       const n = await ethers.provider.getTransactionCount(f.admin.address);
       const wrongToken = await (await ethers.getContractFactory("SuperionFeeDistributor")).deploy(ethers.getCreateAddress({ from: f.admin.address, nonce: n + 1 }), await f.usdc.getAddress(), sA);
-      await expect(F.deploy(tA, sA, f.admin.address, f.admin.address, f.admin.address, f.treasury.address, PF, cfg, await wrongToken.getAddress())).to.be.revertedWithCustomError(F, "InvalidParams");
+      await expect(F.deploy(tA, sA, f.admin.address, f.admin.address, f.admin.address, f.treasury.address, PF, cfg, await wrongToken.getAddress(), seatsA)).to.be.revertedWithCustomError(F, "InvalidParams");
       await expect((await ethers.getContractFactory("SuperionFeeDistributor")).deploy(ethers.ZeroAddress, tA, sA)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
     });
 
@@ -314,7 +315,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       evidence.push({ case: "C1 active vs dormant", poolSUPER: "25", activeA_bond2000: "10", activeB_bond3000: "15", registeredNoCheckIn: "0" });
     });
 
-    it("C2 a juror who misses a draw (no reveal) loses this epoch's share and cannot check in for `inactivityEpochs`; SUPER penalty unchanged", async function () {
+    it("C2 [ABSENT-VERIFIER-2026-11-29, was: suspended + SUPER penalty] a juror who misses a vote is NOT suspended and NOT slashed: keeps its bond and this epoch's share; it only loses that dispute's vote fee", async function () {
       const f = await loadFixture(baseFixture);
       const ua = await f.usdc.getAddress(), e = await f.fd.currentEpoch();
       for (const v of f.vs) await f.fd.connect(v).checkIn();
@@ -323,28 +324,31 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("c2"));
       const c = await seat(f, id);
       const missed = c[2], missedBond = (await f.market.verifiers(missed)).bond;
+      const usdc0 = await f.usdc.balanceOf(missed), usdc1 = await f.usdc.balanceOf(c[1]);
       await vote(f, id, [true, true, null]);
       await f.market.resolveDispute(id); await pastWindow(f, id);
       const sup0 = await f.token.totalSupply();
-      await expect(f.market.finalizeDispute(id)).to.emit(f.fd, "VerifierSuspended").withArgs(missed, e, e + 2n);
-      expect((await f.market.verifiers(missed)).bond).to.equal(missedBond - S(100)); // unchanged V3 penalty (SUPER)
-      expect(sup0 - (await f.token.totalSupply())).to.equal(S(100)); // penalty burned; USDC dispute: no SUPER fee burn
-      expect(await f.fd.checkedIn(e, missed)).to.equal(0n);
-      expect(await f.fd.verifierWeight(e)).to.equal(totalW - missedBond);
+      const tx = f.market.finalizeDispute(id);
+      await expect(tx).to.emit(f.market, "VerifierAbsent").withArgs(id, missed);
+      await expect(tx).to.not.emit(f.fd, "VerifierSuspended");
+      await expect(tx).to.not.emit(f.market, "VerifierPenalized");
+      expect((await f.market.verifiers(missed)).bond).to.equal(missedBond); // no SUPER penalty any more
+      expect(sup0 - (await f.token.totalSupply())).to.equal(0n);            // nothing burned (USDC dispute: no SUPER fee burn)
+      expect(await f.usdc.balanceOf(missed)).to.equal(usdc0);               // no vote fee for the absent juror
+      expect(await f.usdc.balanceOf(c[1])).to.be.greaterThan(usdc1);        // voters are paid
+      expect(await f.fd.checkedIn(e, missed)).to.equal(missedBond);
+      expect(await f.fd.verifierWeight(e)).to.equal(totalW);
       await nextEpoch(f);
-      await expect(f.fd.connect(await ethers.getSigner(missed)).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
-      await expect(f.fd.connect(await ethers.getSigner(missed)).claim(VER, ua, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
       let sum = 0n;
-      for (const v of f.vs) if (v.address !== missed) {
-        const w = await f.fd.checkedIn(e, v.address), exp = (U(25) * w) / (totalW - missedBond);
+      for (const v of f.vs) {
+        const w = await f.fd.checkedIn(e, v.address), exp = (U(25) * w) / totalW;
         expect(await f.fd.verifierClaimable(ua, e, v.address)).to.equal(exp);
         await f.fd.connect(v).claim(VER, ua, e); sum += exp;
       }
       expect(sum).to.be.at.most(U(25)); expect(U(25) - sum).to.be.lessThan(10n); // only floor dust stays
-      await nextEpoch(f);
-      await f.fd.connect(await ethers.getSigner(missed)).checkIn(); // suspension over
+      await f.fd.connect(await ethers.getSigner(missed)).checkIn(); // never suspended
       await invariant(f); await marketEmpty(f);
-      evidence.push({ case: "C2 missed draw", suspendedFromEpoch: e.toString(), canCheckInAgainAt: (e + 2n).toString(), distributedToOthersUSDCunits: sum.toString() });
+      evidence.push({ case: "C2 missed vote (2026-11-29 rule)", suspended: false, slashed: false, distributedToAllUSDCunits: sum.toString() });
     });
 
     it("C3 leaving the registry forfeits the running epoch and suspends check-in; claim requires being registered", async function () {

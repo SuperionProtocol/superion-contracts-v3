@@ -68,13 +68,15 @@ async function main() {
 
   // 2. Staking, puis FeeDistributor (n), Timelock (n+1), Marche (n+2) : adresses predites et verifiees
   const staking = await deploy("stakingV3", "SuperionStakingV2", [SUPER, dep.address, 60]);
+  // ABSENT-VERIFIER-2026-11-29 (copie locale, NON executee) : module de sieges (delegatecall) deploye avant la prediction.
+  const seats = await deploy("seatModule", "SuperionMarketV3Seats", []);
   const n = await ethers.provider.getTransactionCount(dep.address, "pending");
   const predictedMarket = ethers.getCreateAddress({ from: dep.address, nonce: n + 2 });
   const fd = await deploy("feeDistributor", "SuperionFeeDistributor", [predictedMarket, SUPER, await staking.getAddress()]);
   const timelock = await deploy("governanceTimelock", "SuperionGovernanceTimelock", [DELAY, [TESTNET_SAFE], [TESTNET_SAFE], ethers.ZeroAddress, predictedMarket]);
   const TL = await timelock.getAddress();
   const vrfCfg = { coordinator: VRF.coordinator, subscriptionId: subId, keyHash: VRF.keyHash, confirmations: VRF.confirmations, callbackGasLimit: VRF.callbackGasLimit, nativePayment: VRF.nativePayment };
-  const market = await deploy("marketplaceV3", "SuperionJobMarketplaceV3", [SUPER, await staking.getAddress(), TL, TESTNET_SAFE, TESTNET_SAFE, TL, P, vrfCfg, await fd.getAddress()]);
+  const market = await deploy("marketplaceV3", "SuperionJobMarketplaceV3", [SUPER, await staking.getAddress(), TL, TESTNET_SAFE, TESTNET_SAFE, TL, P, vrfCfg, await fd.getAddress(), await seats.getAddress()]);
   const M = await market.getAddress();
   if (M !== predictedMarket || (await fd.market()) !== M || (await market.feeDistributor()) !== (await fd.getAddress()) || (await timelock.officialMarket()) !== M) throw new Error("adresses incoherentes : arret");
   out.contracts.drawEngine = await market.drawEngine();

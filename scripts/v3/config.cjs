@@ -30,6 +30,7 @@ const MARKETPLACE_V3_PARAMS_TESTNET = {
   minVoteFee: S(10),
   maxVoteFee: S(5000),
   verifierShareBps: 0,         // FEES-2026-11-26 : nouveau champ (part des vérificateurs actifs) ; 0 = ancien partage inchangé
+  responseWindow: 600,         // VERIFICATEUR-ABSENT-2026-11-29 : 10 minutes pour engager son vote, sinon remplacement (bornes 5 min .. 1 jour)
 };
 
 // Mainnet : fenêtres réalistes (jours) ; arbitrationWindow (14 j) > chemin Governor+Timelock (~8 j).

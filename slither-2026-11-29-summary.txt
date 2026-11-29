@@ -1,0 +1,121 @@
+Slither 0.11.6, findings touching changed files (market, base, seats module, terms):
+13 ('High', 'uninitialized-state')
+1 ('Informational', 'assembly')
+3 ('Informational', 'cyclomatic-complexity')
+5 ('Informational', 'dead-code')
+11 ('Informational', 'naming-convention')
+1 ('Informational', 'unimplemented-functions')
+9 ('Informational', 'unused-state')
+14 ('Low', 'calls-loop')
+2 ('Low', 'missing-zero-check')
+5 ('Low', 'reentrancy-benign')
+16 ('Low', 'timestamp')
+1 ('Medium', 'divide-before-multiply')
+1 ('Medium', 'incorrect-equality')
+7 ('Medium', 'reentrancy-no-eth')
+5 ('Medium', 'uninitialized-local')
+11 ('Medium', 'unused-return')
+9 ('Optimization', 'constable-states')
+
+== High uninitialized-state
+MarketV3Base._clockAnchor (contracts/v3/MarketV3Base.sol#113) is never initialized. It is used in:
+	- MarketV3Base._activeTimestamp() (contracts/v3/MarketV3Base.sol#180-183)
+
+== High uninitialized-state
+SuperionMarketV3Seats._protectedDeadline (contracts/v3/SuperionMarketV3Seats.sol#44) is never initialized. It is used in:
+	- SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97)
+
+== High uninitialized-state
+MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) is never initialized. It is used in:
+	- MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185)
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+
+== High uninitialized-state
+SuperionMarketV3Seats.verifierList (contracts/v3/SuperionMarketV3Seats.sol#41) is never initialized. It is used in:
+	- SuperionMarketV3Seats._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#193-213)
+
+== High uninitialized-state
+SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) is never initialized. It is used in:
+	- SuperionMarketV3Seats._activeTimestamp() (contracts/v3/SuperionMarketV3Seats.sol#183-186)
+
+== High uninitialized-state
+SuperionMarketV3Seats._clockAnchor (contracts/v3/SuperionMarketV3Seats.sol#43) is never initialized. It is used in:
+	- SuperionMarketV3Seats._activeTimestamp() (contracts/v3/SuperionMarketV3Seats.sol#183-186)
+
+== High uninitialized-state
+MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+
+== High uninitialized-state
+MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+
+== High uninitialized-state
+MarketV3Base.memberRound (contracts/v3/MarketV3Base.sol#102) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+
+== High uninitialized-state
+SuperionMarketV3Seats._committees (contracts/v3/SuperionMarketV3Seats.sol#36) is never initialized. It is used in:
+	- SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97)
+	- SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154)
+	- SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179)
+
+== High uninitialized-state
+MarketV3Base.seatDeadline (contracts/v3/MarketV3Base.sol#121) is never initialized. It is used in:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+
+== High uninitialized-state
+MarketV3Base.memberRound (contracts/v3/MarketV3Base.sol#102) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+
+== High uninitialized-state
+MarketV3Base._committees (contracts/v3/MarketV3Base.sol#97) is never initialized. It is used in:
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- SuperionJobMarketplaceV3.committeeOfRound(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#118)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445)
+	- SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,address) (
+== Medium reentrancy-no-eth
+Reentrancy in SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445):
+	External calls:
+	- _closeReplacement(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#442)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#694)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#
+== RNE
+Reentrancy in SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445):
+	External calls:
+	- _closeReplacement(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#442)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#694)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#
+== Medium reentrancy-no-eth
+Reentrancy in SuperionJobMarketplaceV3.arbitrate(uint256,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#482-488):
+	External calls:
+	- _requestArbitration(jobId,d) (contracts/v3/SuperionJobMarketplaceV3.sol#486)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#508)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#694)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3
+== Medium unused-return
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) ignores return value by (state,None,None,None,None,None) = _drawEngine().status(jobId,key) (contracts/v3/SuperionMarketV3Seats.sol#151)
+
+== Medium unused-return
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) ignores return value by (state,None,None,None,None,None) = _drawEngine().status(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#165)
+
+== Medium unused-return
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) ignores return value by (sel,cov,None,None) = _drawEngine().pick(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#169)
+
+== Medium unused-return
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) ignores return value by (None,None,None,None,minStake) = _termsC().drawRule(jobId,r) (contracts/v3/SuperionMarketV3Seats.sol#148)
+
+== Medium unused-return
+SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97) ignores return value by (state,count,size,None,None,None) = _drawEngine().status(jobId,d.round) (contracts/v3/SuperionMarketV3Seats.sol#82)
+

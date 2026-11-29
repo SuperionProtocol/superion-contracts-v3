@@ -33,7 +33,7 @@ describe('Per-seat penalty reservation (LOCAL PROTOTYPE)',function(){
   await time.increaseTo((await f.market.rounds(id,0)).revealDeadline+1n);await f.market.resolveStale(id);
   const one=await H.prepared(f,id,false,f.owners.slice(0,1));await expect(H.executeSafeTx(f.safe,f.relayer,one)).to.be.revertedWith('GS020');
   for(const a of c)expect((await f.market.verifiers(a)).reserved).to.equal(S('100'));
-  await H.arbitrate(f,id,false);for(const a of c){const i=await f.market.verifiers(a);expect(i.reserved).to.equal(0n);expect(i.bond).to.equal(S('900'));}await invariant(f);
+  await H.arbitrate(f,id,false);for(const a of c){const i=await f.market.verifiers(a);expect(i.reserved).to.equal(0n);expect(i.bond).to.equal(S('1000'));} // ABSENT-VERIFIER-2026-11-29: non-voters keep their bond (was 900)await invariant(f);
  });
  it('eligibility uses UNRESERVED bond at candidate freeze (before the VRF request); a larger bond can hold two seats',async()=>{
   const f=await loadFixture(fxt);await f.terms.setParams({...P,penaltyBps:10000});await H.keep(f,f.vs.slice(0,3));

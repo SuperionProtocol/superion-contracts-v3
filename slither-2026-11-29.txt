@@ -1,0 +1,994 @@
+
+Detector: weak-prng
+SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357) uses a weak PRNG: "v = verifierList[(start + i) % n] (contracts/v2/SuperionJobMarketplaceV2.sol#343)" 
+SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357) uses a weak PRNG: "start = uint256(keccak256(bytes)(abi.encode(seed,bh,jobId))) % n (contracts/v2/SuperionJobMarketplaceV2.sol#341)" 
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#weak-PRNG
+
+Detector: uninitialized-state
+MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base.memberRound (contracts/v3/MarketV3Base.sol#102) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) is never initialized. It is used in:
+	- MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185)
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base.verifierList (contracts/v3/MarketV3Base.sol#106) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+MarketV3Base._clockAnchor (contracts/v3/MarketV3Base.sol#113) is never initialized. It is used in:
+	- MarketV3Base._activeTimestamp() (contracts/v3/MarketV3Base.sol#180-183)
+SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) is never initialized. It is used in:
+	- SuperionMarketV3Seats._activeTimestamp() (contracts/v3/SuperionMarketV3Seats.sol#183-186)
+SuperionMarketV3Seats._committees (contracts/v3/SuperionMarketV3Seats.sol#36) is never initialized. It is used in:
+	- SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97)
+	- SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154)
+	- SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179)
+SuperionMarketV3Seats.verifierList (contracts/v3/SuperionMarketV3Seats.sol#41) is never initialized. It is used in:
+	- SuperionMarketV3Seats._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#193-213)
+SuperionMarketV3Seats._clockAnchor (contracts/v3/SuperionMarketV3Seats.sol#43) is never initialized. It is used in:
+	- SuperionMarketV3Seats._activeTimestamp() (contracts/v3/SuperionMarketV3Seats.sol#183-186)
+SuperionMarketV3Seats._protectedDeadline (contracts/v3/SuperionMarketV3Seats.sol#44) is never initialized. It is used in:
+	- SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-state-variables
+
+Detector: uninitialized-state
+MarketV3Base._committees (contracts/v3/MarketV3Base.sol#97) is never initialized. It is used in:
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- SuperionJobMarketplaceV3.committeeOfRound(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#118)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445)
+	- SuperionJobMarketplaceV3._processRound(uint256,uint256,uint256,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#517-538)
+	- SuperionJobMarketplaceV3._countVotes(uint256,uint256,uint8) (contracts/v3/SuperionJobMarketplaceV3.sol#540-543)
+	- SuperionJobMarketplaceV3._payWinners(uint256,uint256,uint8,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#545-554)
+	- SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#556-615)
+MarketV3Base.memberRound (contracts/v3/MarketV3Base.sol#102) is never initialized. It is used in:
+	- MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213)
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+MarketV3Base.seatDeadline (contracts/v3/MarketV3Base.sol#121) is never initialized. It is used in:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-state-variables
+
+Detector: uninitialized-state
+SuperionJobMarketplaceV2._committees (contracts/v2/SuperionJobMarketplaceV2.sol#107) is never initialized. It is used in:
+	- SuperionJobMarketplaceV2.committeeOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#188)
+	- SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357)
+	- SuperionJobMarketplaceV2.majorityOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#408-416)
+	- SuperionJobMarketplaceV2.resolveDispute(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#418-427)
+	- SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471)
+	- SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520)
+	- SuperionJobMarketplaceV2._payVerifiers(uint256,uint8,uint256,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#522-530)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-state-variables
+
+Detector: divide-before-multiply
+SuperionJobMarketplaceV3._payWinners(uint256,uint256,uint8,uint256,uint256,address) (contracts/v3/SuperionJobMarketplaceV3.sol#545-554) performs a multiplication on the result of a division:
+	- share = pool / winners (contracts/v3/SuperionJobMarketplaceV3.sol#548)
+	- pool - share * winners (contracts/v3/SuperionJobMarketplaceV3.sol#553)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#divide-before-multiply
+
+Detector: divide-before-multiply
+SuperionJobMarketplaceV2._payVerifiers(uint256,uint8,uint256,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#522-530) performs a multiplication on the result of a division:
+	- share = pool / winners (contracts/v2/SuperionJobMarketplaceV2.sol#524)
+	- pool - share * winners (contracts/v2/SuperionJobMarketplaceV2.sol#529)
+SuperionJobMarketplaceV2._payProvider(uint256,SuperionJobMarketplaceV2.Job) (contracts/v2/SuperionJobMarketplaceV2.sol#543-561) performs a multiplication on the result of a division:
+	- fee = (budget * j.feeBps) / BPS (contracts/v2/SuperionJobMarketplaceV2.sol#549)
+	- burned = (fee * j.burnShareBps) / BPS (contracts/v2/SuperionJobMarketplaceV2.sol#550)
+SuperionStakingV2._distribute(uint256) (contracts/v2/SuperionStakingV2.sol#159-176) performs a multiplication on the result of a division:
+	- increment = (pool * PRECISION) / supply (contracts/v2/SuperionStakingV2.sol#165)
+	- _requeue(distributed * PRECISION - increment * supply) (contracts/v2/SuperionStakingV2.sol#175)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#divide-before-multiply
+
+Detector: incorrect-equality
+SuperionFeeDistributor.claim(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#239-249) uses a dangerous strict equality:
+	- amount == 0 (contracts/fees/SuperionFeeDistributor.sol#243)
+SuperionFeeDistributor.rollover(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#253-266) uses a dangerous strict equality:
+	- noWeight = staking.getPastTotalSupply(tS) == 0 (contracts/fees/SuperionFeeDistributor.sol#260)
+SuperionFeeDistributor.stakerClaimable(address,uint256,address) (contracts/fees/SuperionFeeDistributor.sol#227-236) uses a dangerous strict equality:
+	- total == 0 (contracts/fees/SuperionFeeDistributor.sol#232)
+SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307) uses a dangerous strict equality:
+	- burned < minSuperOut || burned == 0 (contracts/fees/SuperionFeeDistributor.sol#304)
+SuperionJobMarketplaceV3.effectiveProtectedDeadline(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#110-113) uses a dangerous strict equality:
+	- deadline == 0 (contracts/v3/SuperionJobMarketplaceV3.sol#112)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+
+Detector: reentrancy-no-eth
+Reentrancy in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	External calls:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+	State variables written after the call(s):
+	- d.state = State.Failed (contracts/vrf/FrozenVrfDraw.sol#91)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.state = State.Failed (contracts/vrf/FrozenVrfDraw.sol#93)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.requestId = id (contracts/vrf/FrozenVrfDraw.sol#94)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.need = penalty (contracts/vrf/FrozenVrfDraw.sol#98)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+	- d.listed = true (contracts/vrf/FrozenVrfDraw.sol#98)
+	FrozenVrfDraw._draws (contracts/vrf/FrozenVrfDraw.sol#45) can be used in cross function reentrancies:
+	- FrozenVrfDraw.close(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#186-189)
+	- FrozenVrfDraw.heldPenalty(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#153)
+	- FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99)
+	- FrozenVrfDraw.pick(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#179-185)
+	- FrozenVrfDraw.population(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#178)
+	- FrozenVrfDraw.rawFulfillRandomWords(uint256,uint256[]) (contracts/vrf/FrozenVrfDraw.sol#156-169)
+	- FrozenVrfDraw.releaseCandidate(uint256,uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#147-152)
+	- FrozenVrfDraw.selection(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#171-174)
+	- FrozenVrfDraw.status(uint256,uint256) (contracts/vrf/FrozenVrfDraw.sol#175-177)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+
+Detector: reentrancy-no-eth
+Reentrancy in SuperionJobMarketplaceV3._createJob(address,uint256,uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#203-235):
+	External calls:
+	- (j.feeBps,j.burnShareBps,j.treasuryShareBps) = terms.bind(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#222)
+	State variables written after the call(s):
+	- j.creator = msg.sender (contracts/v3/SuperionJobMarketplaceV3.sol#227)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.budget = budget (contracts/v3/SuperionJobMarketplaceV3.sol#228)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.treasury = treasury (contracts/v3/SuperionJobMarketplaceV3.sol#229)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.deadline = uint64(block.timestamp + duration) (contracts/v3/SuperionJobMarketplaceV3.sol#230)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.status = Status.Open (contracts/v3/SuperionJobMarketplaceV3.sol#231)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+	- j.jobURI = jobURI (contracts/v3/SuperionJobMarketplaceV3.sol#232)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652):
+	External calls:
+	- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+		- totalVerifierBond -= v.bond (contracts/v3/SuperionJobMarketplaceV3.sol#187)
+	MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- SuperionJobMarketplaceV3.maxJobBudget() (contracts/v3/SuperionJobMarketplaceV3.sol#125-128)
+	- MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107)
+	- _removeFromList(v) (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+		- verifiers[moved].indexPlus1 = uint32(idx + 1) (contracts/v3/SuperionJobMarketplaceV3.sol#183)
+		- v.indexPlus1 = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#186)
+	MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157)
+	- MarketV3Base.verifiers (contracts/v3/MarketV3Base.sol#105)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#556-615):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+	State variables written after the call(s):
+	- d.bond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#568)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- d.appealBond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#573)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#556-615):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+	- toBurn += _penalize(jobId,c0[i],d.penalty) (contracts/v3/SuperionJobMarketplaceV3.sol#582)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+	- toBurn += _slashAndReimburse(jobId,j,d,bondLeft,feesFromBond,winners,win,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#604)
+		- staking.slash(j.provider,slashAmt) (contracts/v3/SuperionJobMarketplaceV3.sol#624)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v3/SuperionJobMarketplaceV3.sol#606)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#682)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3.arbitrate(uint256,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#482-488):
+	External calls:
+	- _requestArbitration(jobId,d) (contracts/v3/SuperionJobMarketplaceV3.sol#486)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#508)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#694)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#676)
+		- staking.slash(j.provider,slashAmt) (contracts/v3/SuperionJobMarketplaceV3.sol#624)
+		- (burned,toStakers) = feeDistributor.distribute(jobId,pt,fee,t) (contracts/v3/SuperionJobMarketplaceV3.sol#668)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+		- feeDistributor.addBurnReserve(bt,tokBurn) (contracts/v3/SuperionJobMarketplaceV3.sol#612)
+	State variables written after the call(s):
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- d.phase = Phase.Done (contracts/v3/SuperionJobMarketplaceV3.sol#558)
+		- d.bond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#568)
+		- d.appealBond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#573)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#487)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#656)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#682)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#622)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#675)
+		- j.status = Status.Finalized (contracts/v3/SuperionJobMarketplaceV3.sol#657)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3.reclaimExpired(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#283-289):
+	External calls:
+	- _unlockProvider(j) (contracts/v3/SuperionJobMarketplaceV3.sol#287)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#676)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v3/SuperionJobMarketplaceV3.sol#288)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#682)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445):
+	External calls:
+	- _closeReplacement(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#442)
+		- _engine().close(jobId,p.key) (contracts/v3/MarketV3Base.sol#190)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- superToken.burn(amount) (contracts/v3/SuperionJobMarketplaceV3.sol#694)
+		- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+		- staking.unlock(j.provider,amt) (contracts/v3/SuperionJobMarketplaceV3.sol#676)
+		- staking.slash(j.provider,slashAmt) (contracts/v3/SuperionJobMarketplaceV3.sol#624)
+		- (burned,toStakers) = feeDistributor.distribute(jobId,pt,fee,t) (contracts/v3/SuperionJobMarketplaceV3.sol#668)
+		- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+		- feeDistributor.addBurnReserve(bt,tokBurn) (contracts/v3/SuperionJobMarketplaceV3.sol#612)
+	State variables written after the call(s):
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- d.phase = Phase.Done (contracts/v3/SuperionJobMarketplaceV3.sol#558)
+		- d.bond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#568)
+		- d.appealBond = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#573)
+	MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.committeeOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#117)
+	- MarketV3Base.disputes (contracts/v3/MarketV3Base.sol#95)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- SuperionJobMarketplaceV3.majorityOf(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#411-420)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- _settle(jobId,j,d,providerValid) (contracts/v3/SuperionJobMarketplaceV3.sol#443)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#656)
+		- j.budget = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#682)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#622)
+		- j.status = Status.Refunded (contracts/v3/SuperionJobMarketplaceV3.sol#683)
+		- j.lockedStake = 0 (contracts/v3/SuperionJobMarketplaceV3.sol#675)
+		- j.status = Status.Finalized (contracts/v3/SuperionJobMarketplaceV3.sol#657)
+	MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389)
+	- SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354)
+	- MarketV3Base.jobs (contracts/v3/MarketV3Base.sol#85)
+	- SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408)
+	- SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260)
+Reentrancy in SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307):
+	External calls:
+	- r.swapExactInToSuper(token,amountIn,minSuperOut,address(this),deadline) (contracts/fees/SuperionFeeDistributor.sol#299)
+	State variables written after the call(s):
+	- burnReserve[token] += unspent (contracts/fees/SuperionFeeDistributor.sol#302)
+	SuperionFeeDistributor.burnReserve (contracts/fees/SuperionFeeDistributor.sol#86) can be used in cross function reentrancies:
+	- SuperionFeeDistributor.addBurnReserve(address,uint256) (contracts/fees/SuperionFeeDistributor.sol#178-183)
+	- SuperionFeeDistributor.burnReserve (contracts/fees/SuperionFeeDistributor.sol#86)
+	- liabilities[token] += unspent (contracts/fees/SuperionFeeDistributor.sol#302)
+	SuperionFeeDistributor.liabilities (contracts/fees/SuperionFeeDistributor.sol#88) can be used in cross function reentrancies:
+	- SuperionFeeDistributor.addBurnReserve(address,uint256) (contracts/fees/SuperionFeeDistributor.sol#178-183)
+	- SuperionFeeDistributor.liabilities (contracts/fees/SuperionFeeDistributor.sol#88)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+
+Detector: reentrancy-no-eth
+Reentrancy in SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541):
+	External calls:
+	- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v2/SuperionJobMarketplaceV2.sol#540)
+		- verifiers[moved].indexPlus1 = uint32(idx + 1) (contracts/v2/SuperionJobMarketplaceV2.sol#221)
+		- v.indexPlus1 = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#224)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#487)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- d.bond = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#492)
+	SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106)
+	- SuperionJobMarketplaceV2.majorityOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#408-416)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- verifiers[v].duties -= 1 (contracts/v2/SuperionJobMarketplaceV2.sol#482)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#487)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	- staking.slash(j.provider,slashAmt) (contracts/v2/SuperionJobMarketplaceV2.sol#505)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v2/SuperionJobMarketplaceV2.sol#515)
+		- j.budget = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#573)
+		- j.status = Status.Refunded (contracts/v2/SuperionJobMarketplaceV2.sol#574)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in SuperionJobMarketplaceV2.assignJob(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#244-253):
+	External calls:
+	- staking.lock(msg.sender,lockAmt) (contracts/v2/SuperionJobMarketplaceV2.sol#248)
+	State variables written after the call(s):
+	- j.provider = msg.sender (contracts/v2/SuperionJobMarketplaceV2.sol#249)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+	- j.lockedStake = lockAmt (contracts/v2/SuperionJobMarketplaceV2.sol#250)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+	- j.status = Status.Assigned (contracts/v2/SuperionJobMarketplaceV2.sol#251)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in SuperionJobMarketplaceV2.reclaimExpired(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#284-290):
+	External calls:
+	- _unlockProvider(j) (contracts/v2/SuperionJobMarketplaceV2.sol#288)
+		- staking.unlock(j.provider,amt) (contracts/v2/SuperionJobMarketplaceV2.sol#567)
+	State variables written after the call(s):
+	- _refundCreator(jobId,j) (contracts/v2/SuperionJobMarketplaceV2.sol#289)
+		- j.budget = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#573)
+		- j.status = Status.Refunded (contracts/v2/SuperionJobMarketplaceV2.sol#574)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reentrancy in SuperionJobMarketplaceV2.registerVerifier() (contracts/v2/SuperionJobMarketplaceV2.sol#190-200):
+	External calls:
+	- staking.lock(msg.sender,bond) (contracts/v2/SuperionJobMarketplaceV2.sol#195)
+	State variables written after the call(s):
+	- verifierList.push(msg.sender) (contracts/v2/SuperionJobMarketplaceV2.sol#197)
+	SuperionJobMarketplaceV2.verifierList (contracts/v2/SuperionJobMarketplaceV2.sol#113) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifierCount() (contracts/v2/SuperionJobMarketplaceV2.sol#187)
+	- SuperionJobMarketplaceV2.verifierList (contracts/v2/SuperionJobMarketplaceV2.sol#113)
+	- v.bond = bond (contracts/v2/SuperionJobMarketplaceV2.sol#196)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+	- v.indexPlus1 = uint32(verifierList.length) (contracts/v2/SuperionJobMarketplaceV2.sol#198)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#463)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- verifiers[v].duties -= 1 (contracts/v2/SuperionJobMarketplaceV2.sol#460)
+	SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.verifiers (contracts/v2/SuperionJobMarketplaceV2.sol#112)
+Reentrancy in SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#463)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	- _unlockProvider(j) (contracts/v2/SuperionJobMarketplaceV2.sol#465)
+		- staking.unlock(j.provider,amt) (contracts/v2/SuperionJobMarketplaceV2.sol#567)
+	State variables written after the call(s):
+	- d.bond = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#467)
+	SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.disputes (contracts/v2/SuperionJobMarketplaceV2.sol#106)
+	- SuperionJobMarketplaceV2.majorityOf(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#408-416)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- _unlockProvider(j) (contracts/v2/SuperionJobMarketplaceV2.sol#465)
+		- j.lockedStake = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#566)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+	- _refundCreator(jobId,j) (contracts/v2/SuperionJobMarketplaceV2.sol#469)
+		- j.budget = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#573)
+		- j.status = Status.Refunded (contracts/v2/SuperionJobMarketplaceV2.sol#574)
+	SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105) can be used in cross function reentrancies:
+	- SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387)
+	- SuperionJobMarketplaceV2.jobs (contracts/v2/SuperionJobMarketplaceV2.sol#105)
+	- SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406)
+	- SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+
+Detector: uninitialized-local
+SuperionJobMarketplaceV3._slashAndReimburse(uint256,MarketV3Base.Job,MarketV3Base.Dispute,uint256,uint256,uint256,uint8,address).toChallenger (contracts/v3/SuperionJobMarketplaceV3.sol#620) is a local variable never initialized
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool).appealLeft (contracts/v3/SuperionJobMarketplaceV3.sol#570) is a local variable never initialized
+SuperionJobMarketplaceV3.exitVerifier().released (contracts/v3/SuperionJobMarketplaceV3.sol#166) is a local variable never initialized
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool).toBurn (contracts/v3/SuperionJobMarketplaceV3.sol#562) is a local variable never initialized
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool).tokBurn (contracts/v3/SuperionJobMarketplaceV3.sol#563) is a local variable never initialized
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
+
+Detector: uninitialized-local
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool).verifierPool (contracts/v2/SuperionJobMarketplaceV2.sol#493) is a local variable never initialized
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool).toBurn (contracts/v2/SuperionJobMarketplaceV2.sol#478) is a local variable never initialized
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool).winners (contracts/v2/SuperionJobMarketplaceV2.sol#479) is a local variable never initialized
+SuperionJobMarketplaceV2.resolveStale(uint256).toBurn (contracts/v2/SuperionJobMarketplaceV2.sol#457) is a local variable never initialized
+SuperionJobMarketplaceV2.exitVerifier().released (contracts/v2/SuperionJobMarketplaceV2.sol#205) is a local variable never initialized
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
+
+Detector: unused-return
+CodeMissionSuites.register(uint256,bytes32,bytes32,string) (contracts/code/CodeMissionSuites.sol#56-68) ignores return value by (creator,None,None,None,status,None,None,None,None,None,None,None,None,None) = market.jobs(jobId) (contracts/code/CodeMissionSuites.sol#60)
+CodeMissionSuites.revealHidden(uint256,bytes) (contracts/code/CodeMissionSuites.sol#71-80) ignores return value by (None,None,None,None,None,None,None,None,None,None,None,resultURI,None,None) = market.jobs(jobId) (contracts/code/CodeMissionSuites.sol#75)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SafeLocalGuard.checkAfterExecution(bytes32,bool) (contracts/governance/SafeLocalGuard.sol#64-72) ignores return value by (modules,None) = s.getModulesPaginated(SENTINEL,1) (contracts/governance/SafeLocalGuard.sol#70)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97) ignores return value by (state,count,size,None,None,None) = _drawEngine().status(jobId,d.round) (contracts/v3/SuperionMarketV3Seats.sol#82)
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) ignores return value by (None,None,None,None,minStake) = _termsC().drawRule(jobId,r) (contracts/v3/SuperionMarketV3Seats.sol#148)
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) ignores return value by (state,None,None,None,None,None) = _drawEngine().status(jobId,key) (contracts/v3/SuperionMarketV3Seats.sol#151)
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) ignores return value by (state,None,None,None,None,None) = _drawEngine().status(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#165)
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) ignores return value by (sel,cov,None,None) = _drawEngine().pick(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#169)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: unused-return
+SuperionFeeDistributor.checkIn() (contracts/fees/SuperionFeeDistributor.sol#198-208) ignores return value by (bond,None,idx,None) = IFeeMarket(market).verifiers(msg.sender) (contracts/fees/SuperionFeeDistributor.sol#201)
+SuperionFeeDistributor.verifierClaimable(address,uint256,address) (contracts/fees/SuperionFeeDistributor.sol#210-217) ignores return value by (None,None,idx,None) = IFeeMarket(market).verifiers(v) (contracts/fees/SuperionFeeDistributor.sol#214)
+SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307) ignores return value by r.swapExactInToSuper(token,amountIn,minSuperOut,address(this),deadline) (contracts/fees/SuperionFeeDistributor.sol#299)
+SuperionJobMarketplaceV3.maxJobBudget() (contracts/v3/SuperionJobMarketplaceV3.sol#125-128) ignores return value by (None,cap) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#126)
+SuperionJobMarketplaceV3.registerVerifier() (contracts/v3/SuperionJobMarketplaceV3.sol#140) ignores return value by (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#140)
+SuperionJobMarketplaceV3._register(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#145-157) ignores return value by (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#148)
+SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260) ignores return value by (period,None) = terms.windows(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#256)
+SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445) ignores return value by (None,window) = terms.windows(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#436)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) ignores return value by (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
+
+Detector: missing-zero-check
+SuperionFeeDistributor.setBuyback(address,address)._keeper (contracts/fees/SuperionFeeDistributor.sol#327) lacks a zero-check on :
+		- keeper = _keeper (contracts/fees/SuperionFeeDistributor.sol#329)
+SuperionJobMarketplaceV3.constructor(address,address,address,address,address,address,MissionTerms.Params,FrozenVrfDraw.Config,SuperionFeeDistributor,address)._treasury (contracts/v3/SuperionJobMarketplaceV3.sol#61) lacks a zero-check on :
+		- treasury = _treasury (contracts/v3/SuperionJobMarketplaceV3.sol#76)
+SuperionJobMarketplaceV3.setTreasury(address).t (contracts/v3/SuperionJobMarketplaceV3.sol#82) lacks a zero-check on :
+		- treasury = t (contracts/v3/SuperionJobMarketplaceV3.sol#83)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#missing-zero-address-validation
+
+Detector: calls-loop
+SuperionMarketV3Seats._stakingC() (contracts/v3/SuperionMarketV3Seats.sol#72) has external calls inside a loop: IMarketLinks(address(this)).staking() (contracts/v3/SuperionMarketV3Seats.sol#72)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+		SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256)
+SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#100-112) has external calls inside a loop: locked = _stakingC().lockedStake(v) (contracts/v3/SuperionMarketV3Seats.sol#102)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+SuperionMarketV3Seats._held(address) (contracts/v3/SuperionMarketV3Seats.sol#188) has external calls inside a loop: verifiers[v].reserved + _drawEngine().frozenHold(v) (contracts/v3/SuperionMarketV3Seats.sol#188)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+		SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256)
+SuperionMarketV3Seats._seat(uint256,MarketV3Base.Dispute,address,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#100-112) has external calls inside a loop: info.bond < _held(v) + d.penalty || locked < info.bond || _stakingC().balanceOf(v) < locked || cov == 0 (contracts/v3/SuperionMarketV3Seats.sol#108)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.drawCommittee(uint256)
+SuperionMarketV3Seats._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#193-213) has external calls inside a loop: b < minStake || b < verifiers[v].reserved + e.frozenHold(v) + need (contracts/v3/SuperionMarketV3Seats.sol#207)
+	Calls stack containing the loop:
+		SuperionMarketV3Seats.replaceAbsent(uint256,uint256)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: calls-loop
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) has external calls inside a loop: verifiers[v].reserved + _engine().frozenHold(v) (contracts/v3/MarketV3Base.sol#185)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.challengeJob(uint256,bytes32)
+		SuperionJobMarketplaceV3._challenge(uint256,bytes32,bool)
+		SuperionJobMarketplaceV3._openDraw(uint256,MarketV3Base.Dispute)
+		MarketV3Base._eligible(uint256,address,bool,uint256,uint256)
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) has external calls inside a loop: verifiers[v].reserved + _engine().frozenHold(v) (contracts/v3/MarketV3Base.sol#185)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.challengeJobInPaymentToken(uint256,bytes32)
+		SuperionJobMarketplaceV3._challenge(uint256,bytes32,bool)
+		SuperionJobMarketplaceV3._openDraw(uint256,MarketV3Base.Dispute)
+		MarketV3Base._eligible(uint256,address,bool,uint256,uint256)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) has external calls inside a loop: staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.resolveDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) has external calls inside a loop: (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.resolveDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) has external calls inside a loop: verifiers[v].reserved + _engine().frozenHold(v) (contracts/v3/MarketV3Base.sol#185)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.appeal(uint256)
+		SuperionJobMarketplaceV3._openDraw(uint256,MarketV3Base.Dispute)
+		MarketV3Base._eligible(uint256,address,bool,uint256,uint256)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) has external calls inside a loop: staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.finalizeDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) has external calls inside a loop: (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.finalizeDispute(uint256)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) has external calls inside a loop: staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.arbitrate(uint256,bool)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652) has external calls inside a loop: (minStake,None) = terms.registryRule() (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV3.arbitrate(uint256,bool)
+		SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: calls-loop
+SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541) has external calls inside a loop: staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.resolveDispute(uint256)
+		SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool)
+SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541) has external calls inside a loop: staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.arbitrate(uint256,bool)
+		SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool)
+SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541) has external calls inside a loop: staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.resolveStale(uint256)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation/#calls-inside-a-loop
+
+Detector: reentrancy-benign
+Reentrancy in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	External calls:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+	State variables written after the call(s):
+	- ++ _lock[list[i_scope_0]].count (contracts/vrf/FrozenVrfDraw.sol#98)
+	- requests[id] = Ref(jobId,round,true) (contracts/vrf/FrozenVrfDraw.sol#94)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-benign
+Reentrancy in SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97):
+	External calls:
+	- (selected,coverage,cw,rw) = _drawEngine().pick(jobId,d.round) (contracts/v3/SuperionMarketV3Seats.sol#85)
+	State variables written after the call(s):
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- memberRound[jobId][v] = uint8(d.round + 1) (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- memberVote[jobId][v] = 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- rd.commitDeadline = uint64(t0 + cw) (contracts/v3/SuperionMarketV3Seats.sol#94)
+	- rd.revealDeadline = uint64(t0 + cw + rw) (contracts/v3/SuperionMarketV3Seats.sol#94)
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- seatDeadline[jobId][v] = uint64(deadline) (contracts/v3/SuperionMarketV3Seats.sol#110)
+	- committee.push(_seat(jobId,d,selected[i],coverage[i],sd)) (contracts/v3/SuperionMarketV3Seats.sol#89)
+		- info.duties += 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+		- info.reserved += d.penalty (contracts/v3/SuperionMarketV3Seats.sol#109)
+Reentrancy in SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179):
+	External calls:
+	- (sel,cov,None,None) = _drawEngine().pick(jobId,p.key) (contracts/v3/SuperionMarketV3Seats.sol#169)
+	State variables written after the call(s):
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- memberRound[jobId][v] = uint8(d.round + 1) (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- memberVote[jobId][old] = 5 (contracts/v3/SuperionMarketV3Seats.sol#175)
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- memberVote[jobId][v] = 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- seatDeadline[jobId][v] = uint64(deadline) (contracts/v3/SuperionMarketV3Seats.sol#110)
+	- oi.duties -= 1 (contracts/v3/SuperionMarketV3Seats.sol#174)
+	- oi.reserved -= d.penalty (contracts/v3/SuperionMarketV3Seats.sol#174)
+	- c[p.seat] = _seat(jobId,d,sel[0],cov[0],sd) (contracts/v3/SuperionMarketV3Seats.sol#177)
+		- info.duties += 1 (contracts/v3/SuperionMarketV3Seats.sol#109)
+		- info.reserved += d.penalty (contracts/v3/SuperionMarketV3Seats.sol#109)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-benign
+Reentrancy in SuperionJobMarketplaceV3._createJob(address,uint256,uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#203-235):
+	External calls:
+	- (j.feeBps,j.burnShareBps,j.treasuryShareBps) = terms.bind(jobId) (contracts/v3/SuperionJobMarketplaceV3.sol#222)
+	State variables written after the call(s):
+	- jobPaymentToken[jobId] = paymentToken (contracts/v3/SuperionJobMarketplaceV3.sol#226)
+Reentrancy in SuperionJobMarketplaceV3._penalize(uint256,address,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#641-652):
+	External calls:
+	- staking.slash(v,p) (contracts/v3/SuperionJobMarketplaceV3.sol#648)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v3/SuperionJobMarketplaceV3.sol#651)
+		- verifierList[idx] = moved (contracts/v3/SuperionJobMarketplaceV3.sol#182)
+		- verifierList.pop() (contracts/v3/SuperionJobMarketplaceV3.sol#185)
+Reentrancy in SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#556-615):
+	External calls:
+	- drawEngine.close(jobId,d.round) (contracts/v3/SuperionJobMarketplaceV3.sol#559)
+	State variables written after the call(s):
+	- bondLeft = _processRound(jobId,0,d.bond,d.voteFee,d.penalty,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#566)
+		- verifiers[v].duties -= 1 (contracts/v3/SuperionJobMarketplaceV3.sol#524)
+		- verifiers[v].reserved -= penalty (contracts/v3/SuperionJobMarketplaceV3.sol#525)
+	- appealLeft = _processRound(jobId,1,d.appealBond,d.voteFee,d.penalty,bt) (contracts/v3/SuperionJobMarketplaceV3.sol#572)
+		- verifiers[v].duties -= 1 (contracts/v3/SuperionJobMarketplaceV3.sol#524)
+		- verifiers[v].reserved -= penalty (contracts/v3/SuperionJobMarketplaceV3.sol#525)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-benign
+Reentrancy in SuperionJobMarketplaceV2._penalize(uint256,address,uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#532-541):
+	External calls:
+	- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- _removeFromList(v) (contracts/v2/SuperionJobMarketplaceV2.sol#540)
+		- verifierList[idx] = moved (contracts/v2/SuperionJobMarketplaceV2.sol#220)
+		- verifierList.pop() (contracts/v2/SuperionJobMarketplaceV2.sol#223)
+Reentrancy in SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520):
+	External calls:
+	- toBurn += _penalize(jobId,v,d.verifierPenalty) (contracts/v2/SuperionJobMarketplaceV2.sol#487)
+		- staking.slash(v,p) (contracts/v2/SuperionJobMarketplaceV2.sol#538)
+	State variables written after the call(s):
+	- j.lockedStake = 0 (contracts/v2/SuperionJobMarketplaceV2.sol#503)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+
+Detector: reentrancy-events
+Reentrancy in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	External calls:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+	Event emitted after the call(s):
+	- RequestFailed(jobId,round) (contracts/vrf/FrozenVrfDraw.sol#91)
+	- RequestFailed(jobId,round) (contracts/vrf/FrozenVrfDraw.sol#93)
+	- Requested(jobId,round,id) (contracts/vrf/FrozenVrfDraw.sol#94)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-4
+
+Detector: return-bomb
+FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99) tries to limit the gas of an external call that controls implicit decoding
+	(ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#return-bomb
+
+Detector: timestamp
+CodeMissionSuites.isCodeMission(uint256) (contracts/code/CodeMissionSuites.sol#87) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _suites[jobId].registeredAt != 0 (contracts/code/CodeMissionSuites.sol#87)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+SuperionMarketV3Seats.drawCommittee(uint256) (contracts/v3/SuperionMarketV3Seats.sol#78-97) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() > _protectedDeadline[jobId] (contracts/v3/SuperionMarketV3Seats.sol#81)
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) uses timestamp for comparisons
+	Dangerous comparisons:
+	- t <= seatDeadline[jobId][v] (contracts/v3/SuperionMarketV3Seats.sol#130)
+	- t > rd.commitDeadline (contracts/v3/SuperionMarketV3Seats.sol#132)
+	- p.fillBy != 0 && t <= p.fillBy (contracts/v3/SuperionMarketV3Seats.sol#134)
+	- cd > rd.commitDeadline (contracts/v3/SuperionMarketV3Seats.sol#142)
+SuperionMarketV3Seats.seatReplacement(uint256) (contracts/v3/SuperionMarketV3Seats.sol#158-179) uses timestamp for comparisons
+	Dangerous comparisons:
+	- t > p.fillBy (contracts/v3/SuperionMarketV3Seats.sol#164)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+SuperionFeeDistributor._advance() (contracts/fees/SuperionFeeDistributor.sol#128-137) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= currentEnd (contracts/fees/SuperionFeeDistributor.sol#130)
+SuperionFeeDistributor.stakerClaimable(address,uint256,address) (contracts/fees/SuperionFeeDistributor.sol#227-236) uses timestamp for comparisons
+	Dangerous comparisons:
+	- total == 0 (contracts/fees/SuperionFeeDistributor.sol#232)
+	- a < b (contracts/fees/SuperionFeeDistributor.sol#235)
+SuperionFeeDistributor.claim(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#239-249) uses timestamp for comparisons
+	Dangerous comparisons:
+	- amount == 0 (contracts/fees/SuperionFeeDistributor.sol#243)
+SuperionFeeDistributor.rollover(uint8,address,uint256) (contracts/fees/SuperionFeeDistributor.sol#253-266) uses timestamp for comparisons
+	Dangerous comparisons:
+	- noWeight = staking.getPastTotalSupply(tS) == 0 (contracts/fees/SuperionFeeDistributor.sol#260)
+	- ! noWeight && cur <= e + claimWindow (contracts/fees/SuperionFeeDistributor.sol#261)
+SuperionFeeDistributor.swapAndBurn(address,uint256,uint256,uint256) (contracts/fees/SuperionFeeDistributor.sol#284-307) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > deadline (contracts/fees/SuperionFeeDistributor.sol#291)
+	- burned < minSuperOut || burned == 0 (contracts/fees/SuperionFeeDistributor.sol#304)
+SuperionFeeDistributor._burnSuper(uint256) (contracts/fees/SuperionFeeDistributor.sol#309-314) uses timestamp for comparisons
+	Dangerous comparisons:
+	- amount > 0 (contracts/fees/SuperionFeeDistributor.sol#310)
+SuperionJobMarketplaceV3.effectiveProtectedDeadline(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#110-113) uses timestamp for comparisons
+	Dangerous comparisons:
+	- deadline == 0 (contracts/v3/SuperionJobMarketplaceV3.sol#112)
+SuperionJobMarketplaceV3.assignJob(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#237-247) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Open || block.timestamp >= j.deadline (contracts/v3/SuperionJobMarketplaceV3.sol#239)
+SuperionJobMarketplaceV3.submitResult(uint256,string) (contracts/v3/SuperionJobMarketplaceV3.sol#249-260) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp > j.deadline (contracts/v3/SuperionJobMarketplaceV3.sol#252)
+SuperionJobMarketplaceV3.finalizeJob(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#265-270) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#268)
+SuperionJobMarketplaceV3.reclaimExpired(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#283-289) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp <= j.deadline (contracts/v3/SuperionJobMarketplaceV3.sol#286)
+SuperionJobMarketplaceV3._challenge(uint256,bytes32,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#304-336) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() > _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#308)
+SuperionJobMarketplaceV3.drawRequestOpen(uint256,uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#349-354) uses timestamp for comparisons
+	Dangerous comparisons:
+	- jobs[jobId].status != Status.Disputed (contracts/v3/SuperionJobMarketplaceV3.sol#351)
+	- d.phase == Phase.Voting && p.key == round && _activeTimestamp() <= p.fillBy (contracts/v3/SuperionJobMarketplaceV3.sol#352)
+	- d.phase == Phase.Draw && d.round == round && _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#353)
+SuperionJobMarketplaceV3.commitVote(uint256,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#379-389) uses timestamp for comparisons
+	Dangerous comparisons:
+	- jobs[jobId].status != Status.Disputed || d.phase != Phase.Voting (contracts/v3/SuperionJobMarketplaceV3.sol#381)
+	- _activeTimestamp() > rounds[jobId][d.round].commitDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#382)
+	- _activeTimestamp() > seatDeadline[jobId][msg.sender] (contracts/v3/SuperionJobMarketplaceV3.sol#384)
+SuperionJobMarketplaceV3.revealVote(uint256,bool,bytes32) (contracts/v3/SuperionJobMarketplaceV3.sol#391-408) uses timestamp for comparisons
+	Dangerous comparisons:
+	- jobs[jobId].status != Status.Disputed || d.phase != Phase.Voting (contracts/v3/SuperionJobMarketplaceV3.sol#393)
+	- t <= rd.commitDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#396)
+	- t > rd.revealDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#397)
+SuperionJobMarketplaceV3.resolveDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#424-445) uses timestamp for comparisons
+	Dangerous comparisons:
+	- ! allRevealed && _activeTimestamp() <= rd.revealDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#430)
+SuperionJobMarketplaceV3.appeal(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#448-465) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() > _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#452)
+SuperionJobMarketplaceV3.finalizeDispute(uint256) (contracts/v3/SuperionJobMarketplaceV3.sol#470-476) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#474)
+SuperionJobMarketplaceV3._requestArbitration(uint256,MarketV3Base.Dispute) (contracts/v3/SuperionJobMarketplaceV3.sol#498-511) uses timestamp for comparisons
+	Dangerous comparisons:
+	- _activeTimestamp() <= _protectedDeadline[jobId] (contracts/v3/SuperionJobMarketplaceV3.sol#500)
+	- _activeTimestamp() <= rounds[jobId][d.round].revealDeadline (contracts/v3/SuperionJobMarketplaceV3.sol#503)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: timestamp
+SuperionJobMarketplaceV2.assignJob(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#244-253) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Open || block.timestamp >= j.deadline (contracts/v2/SuperionJobMarketplaceV2.sol#246)
+SuperionJobMarketplaceV2.submitResult(uint256,string) (contracts/v2/SuperionJobMarketplaceV2.sol#255-264) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp > j.deadline (contracts/v2/SuperionJobMarketplaceV2.sol#258)
+SuperionJobMarketplaceV2.finalizeJob(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#266-271) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= j.challengeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#269)
+SuperionJobMarketplaceV2.reclaimExpired(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#284-290) uses timestamp for comparisons
+	Dangerous comparisons:
+	- j.status != Status.Assigned || block.timestamp <= j.deadline (contracts/v2/SuperionJobMarketplaceV2.sol#287)
+SuperionJobMarketplaceV2.challengeJob(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#296-321) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > j.challengeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#299)
+SuperionJobMarketplaceV2.revealCommittee(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#324-357) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < d.seedRevealEarliest (contracts/v2/SuperionJobMarketplaceV2.sol#329)
+	- block.timestamp > d.seedRevealDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#330)
+SuperionJobMarketplaceV2.expireUnrevealedChallenge(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#360-371) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= d.seedRevealDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#364)
+SuperionJobMarketplaceV2.commitVote(uint256,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#377-387) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp > d.voteCommitDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#381)
+SuperionJobMarketplaceV2.revealVote(uint256,bool,bytes32) (contracts/v2/SuperionJobMarketplaceV2.sol#389-406) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= d.voteCommitDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#393)
+	- block.timestamp > j.disputeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#394)
+SuperionJobMarketplaceV2.resolveDispute(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#418-427) uses timestamp for comparisons
+	Dangerous comparisons:
+	- ! allRevealed && block.timestamp <= j.disputeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#423)
+SuperionJobMarketplaceV2.arbitrate(uint256,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#429-444) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= d.seedRevealDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#435)
+	- block.timestamp > uint256(d.seedRevealDeadline) + params.arbitrationWindow (contracts/v2/SuperionJobMarketplaceV2.sol#436)
+	- block.timestamp <= j.disputeDeadline (contracts/v2/SuperionJobMarketplaceV2.sol#438)
+	- block.timestamp > uint256(j.disputeDeadline) + params.arbitrationWindow (contracts/v2/SuperionJobMarketplaceV2.sol#439)
+SuperionJobMarketplaceV2.resolveStale(uint256) (contracts/v2/SuperionJobMarketplaceV2.sol#446-471) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp <= base + params.arbitrationWindow (contracts/v2/SuperionJobMarketplaceV2.sol#451)
+SuperionStakingV2.completeUnstake() (contracts/v2/SuperionStakingV2.sol#127-136) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < u.start + UNBONDING_PERIOD (contracts/v2/SuperionStakingV2.sol#131)
+SuperionStakingV2.earned(address) (contracts/v2/SuperionStakingV2.sol#138-145) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[account] (contracts/v2/SuperionStakingV2.sol#141)
+SuperionStakingV2.claimRewards() (contracts/v2/SuperionStakingV2.sol#192-202) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[msg.sender] (contracts/v2/SuperionStakingV2.sol#194)
+SuperionStakingV2._updateReward(address) (contracts/v2/SuperionStakingV2.sol#204-221) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < rewardEligibleAt[account] (contracts/v2/SuperionStakingV2.sol#206)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+
+Detector: assembly
+FrozenVrfDraw._select(uint256,uint256,FrozenVrfDraw.Draw) (contracts/vrf/FrozenVrfDraw.sol#110-141) uses assembly
+	- INLINE ASM (contracts/vrf/FrozenVrfDraw.sol#122-128)
+	- INLINE ASM (contracts/vrf/FrozenVrfDraw.sol#130-136)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+SafeLocalGuard.checkTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes,address) (contracts/governance/SafeLocalGuard.sol#43-62) uses assembly
+	- INLINE ASM (contracts/governance/SafeLocalGuard.sol#51)
+SafeLocalGuard._word(bytes,uint256) (contracts/governance/SafeLocalGuard.sol#74-78) uses assembly
+	- INLINE ASM (contracts/governance/SafeLocalGuard.sol#77)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: assembly
+SuperionJobMarketplaceV3._delegateSeats() (contracts/v3/SuperionJobMarketplaceV3.sol#361-371) uses assembly
+	- INLINE ASM (contracts/v3/SuperionJobMarketplaceV3.sol#363-370)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#assembly-usage
+
+Detector: costly-loop
+SuperionJobMarketplaceV2._removeFromList(address) (contracts/v2/SuperionJobMarketplaceV2.sol#214-225) has costly operations inside a loop:
+	- verifierList.pop() (contracts/v2/SuperionJobMarketplaceV2.sol#223)
+	Calls stack containing the loop:
+		SuperionJobMarketplaceV2.resolveStale(uint256)
+		SuperionJobMarketplaceV2._penalize(uint256,address,uint256)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#costly-operations-inside-a-loop
+
+Detector: cyclomatic-complexity
+SuperionGovernanceTimelock.updateMarket(address) (contracts/governance/SuperionGovernanceTimelock.sol#88-101) has a high cyclomatic complexity (12).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+MissionTerms._push(MissionTerms.Params) (contracts/terms/MissionTerms.sol#166-203) has a high cyclomatic complexity (34).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+SuperionMarketV3Seats.replaceAbsent(uint256,uint256) (contracts/v3/SuperionMarketV3Seats.sol#121-154) has a high cyclomatic complexity (12).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+SuperionJobMarketplaceV3._settle(uint256,MarketV3Base.Job,MarketV3Base.Dispute,bool) (contracts/v3/SuperionJobMarketplaceV3.sol#556-615) has a high cyclomatic complexity (16).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: cyclomatic-complexity
+SuperionJobMarketplaceV2._settle(uint256,SuperionJobMarketplaceV2.Job,bool,bool) (contracts/v2/SuperionJobMarketplaceV2.sol#473-520) has a high cyclomatic complexity (12).
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#cyclomatic-complexity
+
+Detector: dead-code
+MarketV3Base._activeTimestamp() (contracts/v3/MarketV3Base.sol#180-183) is never used and should be removed
+MarketV3Base._closeReplacement(uint256) (contracts/v3/MarketV3Base.sol#188-191) is never used and should be removed
+MarketV3Base._eligible(uint256,address,bool,uint256,uint256) (contracts/v3/MarketV3Base.sol#194-213) is never used and should be removed
+MarketV3Base._held(address) (contracts/v3/MarketV3Base.sol#185) is never used and should be removed
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dead-code
+
+Detector: dead-code
+SuperionJobMarketplaceV3._terms() (contracts/v3/SuperionJobMarketplaceV3.sol#374) is never used and should be removed
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dead-code
+
+Detector: low-level-calls
+Low level call in FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99):
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+
+Detector: missing-inheritance
+SuperionStakingV2 (contracts/v2/SuperionStakingV2.sol#24-254) should inherit from IStakingFees (contracts/fees/SuperionFeeDistributor.sol#16-20)
+SuperionStakingV2 (contracts/v2/SuperionStakingV2.sol#24-254) should inherit from IStakingV2 (contracts/v2/SuperionJobMarketplaceV2.sol#10-16)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#missing-inheritance
+
+Detector: naming-convention
+Variable SuperionMarketV3Seats.__roles (contracts/v3/SuperionMarketV3Seats.sol#26) is not in mixedCase
+Variable SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) is not in mixedCase
+Variable SuperionMarketV3Seats.__treasury (contracts/v3/SuperionMarketV3Seats.sol#28) is not in mixedCase
+Variable SuperionMarketV3Seats.__nextJobId (contracts/v3/SuperionMarketV3Seats.sol#29) is not in mixedCase
+Variable SuperionMarketV3Seats.__jobPaymentToken (contracts/v3/SuperionMarketV3Seats.sol#31) is not in mixedCase
+Variable SuperionMarketV3Seats.__jobSuperBudget (contracts/v3/SuperionMarketV3Seats.sol#32) is not in mixedCase
+Variable SuperionMarketV3Seats.__paymentTokens (contracts/v3/SuperionMarketV3Seats.sol#33) is not in mixedCase
+Variable SuperionMarketV3Seats.__voteCommits (contracts/v3/SuperionMarketV3Seats.sol#39) is not in mixedCase
+Variable SuperionMarketV3Seats.__totalVerifierBond (contracts/v3/SuperionMarketV3Seats.sol#42) is not in mixedCase
+Variable SuperionMarketV3Seats.__bondRate (contracts/v3/SuperionMarketV3Seats.sol#45) is not in mixedCase
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#conformance-to-solidity-naming-conventions
+
+Detector: naming-convention
+Parameter SuperionFeeDistributor.setParams(uint256,uint256,uint256)._epochLength (contracts/fees/SuperionFeeDistributor.sol#317) is not in mixedCase
+Parameter SuperionFeeDistributor.setParams(uint256,uint256,uint256)._claimWindow (contracts/fees/SuperionFeeDistributor.sol#317) is not in mixedCase
+Parameter SuperionFeeDistributor.setParams(uint256,uint256,uint256)._inactivityEpochs (contracts/fees/SuperionFeeDistributor.sol#317) is not in mixedCase
+Parameter SuperionFeeDistributor.setBuyback(address,address)._keeper (contracts/fees/SuperionFeeDistributor.sol#327) is not in mixedCase
+Parameter SuperionFeeDistributor.setBuyback(address,address)._router (contracts/fees/SuperionFeeDistributor.sol#327) is not in mixedCase
+Function ISeatModuleId.SEATS_MODULE_ID() (contracts/v3/SuperionJobMarketplaceV3.sol#7) is not in mixedCase
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#conformance-to-solidity-naming-conventions
+
+Detector: naming-convention
+Function SuperionStakingV2.CLOCK_MODE() (contracts/v2/SuperionStakingV2.sol#95-97) is not in mixedCase
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#conformance-to-solidity-naming-conventions
+
+Detector: too-many-digits
+FrozenVrfDraw.constructor(FrozenVrfDraw.Config) (contracts/vrf/FrozenVrfDraw.sol#67-73) uses literals with too many digits:
+	- c.coordinator.code.length == 0 || c.keyHash == bytes32(0) || c.subscriptionId == 0 || c.callbackGasLimit < 100000 || c.callbackGasLimit > 2500000 || c.confirmations > 200 (contracts/vrf/FrozenVrfDraw.sol#70)
+FrozenVrfDraw.open(uint256,uint256,address[],uint256[],uint256,uint8,uint32,uint32,uint256) (contracts/vrf/FrozenVrfDraw.sol#75-99) uses literals with too many digits:
+	- (ok,reply) = coordinator.call{gas: 500000}(input) (contracts/vrf/FrozenVrfDraw.sol#90)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#too-many-digits
+
+Detector: unimplemented-functions
+MarketV3Base (contracts/v3/MarketV3Base.sol#26-214) does not implement functions:
+	- MarketV3Base._engine() (contracts/v3/MarketV3Base.sol#177)
+	- MarketV3Base._terms() (contracts/v3/MarketV3Base.sol#178)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unimplemented-functions
+
+Detector: unindexed-event-address
+Event SuperionFeeDistributor.BuybackConfigSet(address,address) (contracts/fees/SuperionFeeDistributor.sol#103) has address parameters but no indexed parameters
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unindexed-event-address-parameters
+
+Detector: unused-state
+SuperionMarketV3Seats.__roles (contracts/v3/SuperionMarketV3Seats.sol#26) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__treasury (contracts/v3/SuperionMarketV3Seats.sol#28) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__nextJobId (contracts/v3/SuperionMarketV3Seats.sol#29) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__jobPaymentToken (contracts/v3/SuperionMarketV3Seats.sol#31) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__jobSuperBudget (contracts/v3/SuperionMarketV3Seats.sol#32) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__paymentTokens (contracts/v3/SuperionMarketV3Seats.sol#33) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__voteCommits (contracts/v3/SuperionMarketV3Seats.sol#39) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__totalVerifierBond (contracts/v3/SuperionMarketV3Seats.sol#42) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+SuperionMarketV3Seats.__bondRate (contracts/v3/SuperionMarketV3Seats.sol#45) is never used in SuperionMarketV3Seats (contracts/v3/SuperionMarketV3Seats.sol#24-214)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-state-variable
+
+Detector: constable-states
+MarketV3Base._clockAnchor (contracts/v3/MarketV3Base.sol#113) should be constant 
+MarketV3Base.nextJobId (contracts/v3/MarketV3Base.sol#84) should be constant 
+MarketV3Base.totalVerifierBond (contracts/v3/MarketV3Base.sol#107) should be constant 
+MarketV3Base.treasury (contracts/v3/MarketV3Base.sol#27) should be constant 
+SuperionMarketV3Seats.__nextJobId (contracts/v3/SuperionMarketV3Seats.sol#29) should be constant 
+SuperionMarketV3Seats.__paused (contracts/v3/SuperionMarketV3Seats.sol#27) should be constant 
+SuperionMarketV3Seats.__totalVerifierBond (contracts/v3/SuperionMarketV3Seats.sol#42) should be constant 
+SuperionMarketV3Seats.__treasury (contracts/v3/SuperionMarketV3Seats.sol#28) should be constant 
+SuperionMarketV3Seats._clockAnchor (contracts/v3/SuperionMarketV3Seats.sol#43) should be constant 
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#state-variables-that-could-be-declared-constant
+. analyzed (175 contracts with 102 detectors), 195 result(s) found

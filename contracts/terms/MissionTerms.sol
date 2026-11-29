@@ -37,6 +37,10 @@ contract MissionTerms {
         uint256 minVoteFee;
         uint256 maxVoteFee;
         uint16 verifierShareBps;   // FEES-2026-11-26: share of fee to ACTIVE verifiers (<= MAX_VERIFIER_SHARE_BPS); stakers get the remainder
+        // ABSENT-VERIFIER-2026-11-29: time a seated juror has to COMMIT its vote (default 10 minutes, Mensur 29 Nov).
+        // After it, the seat may be given to a newly drawn verifier (no penalty for the absent one).
+        // Also the time a replacement VRF draw has to be fulfilled and seated. Bounds [MIN_RESPONSE, MAX_RESPONSE].
+        uint32 responseWindow;
     }
 
     uint256 internal constant BPS = 10_000;
@@ -45,6 +49,8 @@ contract MissionTerms {
     uint256 internal constant MAX_VERIFIER_SHARE_BPS = 5_000;
     uint256 internal constant MAX_COMMITTEE = 15;
     uint256 internal constant MIN_BOND_FLOOR = 1 ether / 1000;
+    uint256 public constant MIN_RESPONSE = 5 minutes; // ABSENT-VERIFIER-2026-11-29: lower bound (VRF delivery + a human reaction)
+    uint256 public constant MAX_RESPONSE = 1 days;    // ABSENT-VERIFIER-2026-11-29: upper bound (bounds how long replacements can delay a round)
 
     address public immutable market;
     Params[] private _versions;
@@ -140,6 +146,9 @@ contract MissionTerms {
         return (p.arbitrationWindow, round == 0 ? p.committeeSize : p.appealCommitteeSize, p.voteCommitWindow, p.voteRevealWindow, p.minVerifierStake);
     }
 
+    /// ABSENT-VERIFIER-2026-11-29: the mission's bound response window (seconds, active clock).
+    function responseWindow(uint256 jobId) external view returns (uint256) { return _job(jobId).responseWindow; }
+
     /// Same arithmetic as the previous in-marketplace disputeAmounts.
     function amounts(uint256 budget, Params memory p) public pure returns (uint256 bond, uint256 penalty, uint256 voteFee) {
         voteFee = _clamp((budget * p.voteFeeBps) / BPS, p.minVoteFee, p.maxVoteFee);
@@ -188,6 +197,7 @@ contract MissionTerms {
         if (p.minPenalty > p.maxPenalty) revert InvalidParams();
         if (p.maxPenalty > p.minVerifierStake) revert InvalidParams();
         if (p.minVoteFee > p.maxVoteFee) revert InvalidParams();
+        if (p.responseWindow < MIN_RESPONSE || p.responseWindow > MAX_RESPONSE) revert InvalidParams();
         _versions.push(p);
         emit ParamsUpdated(_versions.length - 1, p);
     }

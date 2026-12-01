@@ -55,3 +55,13 @@
 - Queue: https://app.safe.global/transactions/queue?safe=basesep:0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6
 - Mensur signature guide PDF: /workspace/superion-docs/usdc-v3fees-2026-11-26/guide-signature-safe.pdf
 - Evidence: deployments/safe-usdc-whitelist/propose-result.json
+
+## Update (FULL V3 stack 2026-11-29, Base Sepolia, Europe/Zurich)
+- Suite 413/0 before deploy (test-results-full-stack-2026-11-29.log). Fork dry-run: replay + smoke A + B OK (C USDC fork-only stopped on a fork wallet ETH artifact).
+- Deployed 17:49-17:50 Zurich, blocks 65245587-65245629: deployments/v3-full-2026-11-29.baseSepolia.json, log logs/deploy-v3-full-2026-11-29-sepolia.log.
+  staking 0x95f6CA2f60c3558C92168DCaA81214261BF628B5 (queueRecipient = Timelock), seats 0xF39D0E24C5954237970D46b75351b9E9e90d8db8,
+  feeDistributor 0x94698cCB03AD73a07d2ea679DBAaaDC6F9360A04, timelock 0xacbE507Ea868Cbf94Fb17972b0a158071622EF03, market 0x9dD24bAB0F4fEED9159e5746f1abE3F40b0B6485,
+  drawEngine 0x599eAF5f0199e69C04B2376905303a185DbDd68D, missionTerms 0x46DDc234fEB14D656A617Ea9262433f03A4327d8. Testnet params responseWindow 600 / voteCommitWindow 1200.
+- All 7 verified on Basescan (deployments/verify-args-full-2026-11-29/result.json). Replay attack: net 0. Smoke A + B (real VRF) OK, finalized 18:17 Zurich.
+- Safe files (NOT signed): deployments/safe-v3-full-2026-11-29/ (1 VRF accept, 2 schedule USDC, 3 execute after 48h). Fork simulation OK.
+- Site: live app.html hardcodes the trois-limites V3 addresses; not changed.

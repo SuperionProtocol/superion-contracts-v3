@@ -79,5 +79,14 @@ const MARKETPLACE_V3_PARAMS_FEES_2026_11_26 = {
   providerStakeBps: 2000,      // caution du prestataire 20 % (paramètre de gouvernance, pas de code)
 };
 
+// PILE COMPLETE 2026-11-29 (testnet seulement) : partage frais 26 nov + vérificateur absent + staking corrigé.
+// Pour que le remplacement se déclenche vraiment sur testnet : responseWindow 10 min, voteCommitWindow 20 min (2x).
+// Valeur décidée par Mensur pour la vraie vie : 2 h (avec voteCommitWindow >= 4 h), réglable plus tard par le Timelock.
+const MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29 = {
+  ...MARKETPLACE_V3_PARAMS_FEES_2026_11_26,
+  responseWindow: 600,
+  voteCommitWindow: 1200,
+};
+
 const PARAM_ORDER = Object.keys(MARKETPLACE_V3_PARAMS_TESTNET);
-module.exports = { MARKETPLACE_V3_PARAMS_TESTNET, MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL, MARKETPLACE_V3_PARAMS_FEES_2026_11_26, PARAM_ORDER };
+module.exports = { MARKETPLACE_V3_PARAMS_TESTNET, MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL, MARKETPLACE_V3_PARAMS_FEES_2026_11_26, MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29, PARAM_ORDER };

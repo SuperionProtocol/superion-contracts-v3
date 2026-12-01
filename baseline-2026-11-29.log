@@ -1,0 +1,469 @@
+
+
+  Code missions: frozen public + hidden test-suite fingerprints (separate module, LOCAL PROTOTYPE)
+    ✔ module surface: immutable market link, no admin/owner/pause/setter; only register + revealHidden write; holds no tokens (701ms)
+    ✔ creator registers both fingerprints while the job is Open; values are frozen and verifiable by anyone
+    ✔ nobody can change the fingerprints afterwards: second registration refused for creator; others refused; zero hashes refused
+    ✔ registration is only possible BEFORE work starts: after assignment it is refused (NotOpen) and the job stays a normal mission
+    ✔ hidden reveal BEFORE delivery fails (Open and Assigned); unregistered job fails
+    ✔ after delivery: modified content rejected (HashMismatch); exact bytes accepted from ANYONE; event carries the suite; one reveal only
+    ✔ reveal also works later (during a dispute / after payment); the module never blocks or triggers payment
+    ✔ reveal during an open dispute is possible (jurors/Safe can use the revealed checks off-chain)
+    ✔ non-code missions are unchanged: no registration, normal 1000 SUPER payout 950 / 25 / 15 / 10
+    ✔ governed wiring: the timelock/Safe admin has NO power over the module (no role, no setter) (204ms)
+
+  Approved fee split 25/15/10 + treasury address frozen per mission (LOCAL PROTOTYPE)
+    ✔ (a) default rules: 1000 SUPER mission paid to provider -> fee 50 = treasury 25 + stakers 15 + burn 10; provider 950 (228ms)
+    ✔ old missions keep their frozen OLD rates (975 / 2.5 / 12.5 / 10) while new missions use 25 / 15 / 10 (58ms)
+    ✔ (b) creator wins (Safe arbitration false): no fee is taken -> treasury 0, no TreasuryPaid; actual existing amounts recorded (66ms)
+    ✔ (c) treasury address is FROZEN at creation: a global change during a long mission pays the OLD frozen address, not the new one (93ms)
+    ✔ (d) address(0) remains accepted; a mission created with zero sends 25 to stakers (40 total); an existing mission keeps its non-zero frozen address
+    ✔ ABI/getter: jobs(id) exposes the frozen treasury; setTreasury keeps its access rule (admin only) and event
+
+  FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn reserve, USDC contest bond (LOCAL)
+    A. Parameters, bounds and wiring
+      ✔ A1 local config = decisions: fee 10 %, company 50 %, verifiers 25 %, burn 5 % of the fee (stakers = remainder 20 %), provider stake 20 % (217ms)
+      ✔ A2 fee cap and split bounds: fee <= 10 %, company <= 50 %, verifiers <= 50 %, company+verifiers+burn <= 100 % (sum always 100 % with stakers)
+      ✔ A3 fee module: only the market feeds it; only market admin sets bounded params; buyback config checks
+      ✔ A4 market constructor refuses a fee module bound to another address / token / staking (76ms)
+      ✔ A5 provider stake 20 % (governance parameter, no code change): 1000 SUPER or 1000 USDC mission locks 200 SUPER
+    B. Split of the fee on missions paid to the provider (no dispute)
+      ✔ B1 SUPER mission 1000: provider 900, company 50 (paid now), verifiers 25 (epoch pool), stakers 20 (staking rewards), 5 burned
+      ✔ B2 USDC mission 1000: provider 900 USDC, company 50 USDC, verifiers 25 USDC pool, stakers 20 USDC pool, 5 USDC buyback reserve
+      ✔ B3 rounding: odd amounts; every split part is floor(fee x share), stakers take the remainder; nothing lost or created
+      ✔ B4 property fuzz (400 random fees, SUPER and USDC, with/without treasury) on distribute(): parts sum to the fee and balance == liabilities (2703ms)
+      ✔ B5 zero treasury: SUPER -> its share goes to stakers (previous rule); USDC -> fallback treasury (admin)
+      ✔ B6 a reverting (blacklisted) company address can NOT block a payment: share is credited, withdrawable later by anyone to that address
+      ✔ B7 fee 0 % still works (no-op split)
+    C. Verifiers' 2.5 %: only ACTIVE verifiers
+      ✔ C1 only checked-in verifiers share the epoch pool, by bond; a registered verifier who did not check in gets nothing; no double claim; no claim of the running epoch
+      ✔ C2 a juror who misses a draw (no reveal) loses this epoch's share and cannot check in for `inactivityEpochs`; SUPER penalty unchanged (79ms)
+      ✔ C3 leaving the registry forfeits the running epoch and suspends check-in; claim requires being registered
+      ✔ C4 rollover: an epoch with no active verifier rolls at once; otherwise only after the claim window; claims stop after rollover (38ms)
+    D. Stakers' 2 % on USDC missions (paid in USDC)
+      ✔ D1 claim by stake held during the WHOLE epoch (min of start/end), denominator = total stake at start; late staker gets 0; leftovers roll (88ms)
+    E. Buyback-and-burn reserve (USDC 0.5 % -> SUPER -> burned)
+      ✔ E1 disabled by default (no router, no price floor), keeper/governance only, amount and deadline checked (188ms)
+      ✔ E2 good swap: exactly the SUPER received is burned, reserve and liabilities drop, router allowance reset to 0
+      ✔ E3 slippage / sandwich protection: governance floor overrides a 0 minimum; bad price, over-pull and reentrancy all revert; partial fill keeps the rest
+    F. Client contest bond in USDC (verifier deposits stay SUPER)
+      ✔ F1 client contests in USDC and LOSES: bond 100 USDC, 3 jurors x 30 USDC, 10 USDC to majority (dust -> reserve), provider paid 900 + split (59ms)
+      ✔ F2 client contests in USDC and WINS: full 1000 USDC refund, NO fee, 10 USDC back + 90 SUPER reimbursed from the provider's 200 SUPER stake + 11 SUPER (61ms)
+      ✔ F3 USDC appeal by the provider (reversal): appeal bond 200 USDC, 5 appeal jurors x 30 USDC, 50 USDC back to appellant, round-0 majority penalized in SUPER (112ms)
+      ✔ F4 USDC appeal upheld: appeal bond remainder 50 USDC to the appeal majority; client refunded in full (101ms)
+      ✔ F5 SUPER bond path unchanged on a USDC mission (challengeJob), and challengeJobInPaymentToken on a SUPER mission == challengeJob (91ms)
+      ✔ F6 client wins on a SUPER mission too: full refund, no fee to the module (51ms)
+      ✔ F7 USDC bond and NO jury (failed Draw -> arbitration): provider-valid gives the 100 USDC bond to the provider; client-valid returns it to the client
+    G. Reentrancy
+      ✔ G1 a token calling back during the fee split cannot re-enter the fee module nor the marketplace (44ms)
+    H. Randomized invariant run (seeded, reproducible)
+      ✔ H seed-A: random missions (SUPER/USDC, odd budgets), check-ins, epochs, claims, rollovers -> balance == liabilities, claimed <= pool, dust bound (703ms)
+      ✔ H seed-B: random missions (SUPER/USDC, odd budgets), check-ins, epochs, claims, rollovers -> balance == liabilities, claimed <= pool, dust bound (454ms)
+      ✔ H seed-C: random missions (SUPER/USDC, odd budgets), check-ins, epochs, claims, rollovers -> balance == liabilities, claimed <= pool, dust bound (548ms)
+
+  Timely filing despite verifier shortage: actual official Safe, unchanged Draw/bond rules
+    ✔ first challenge opens with 0 eligible jurors; no fictitious fees; indefinite hold then Safe true (265ms)
+    ✔ first challenge opens with 0 eligible jurors; no fictitious fees; indefinite hold then Safe false (130ms)
+    ✔ first challenge opens with 1 eligible jurors; no fictitious fees; indefinite hold then Safe true (157ms)
+    ✔ first challenge opens with 1 eligible jurors; no fictitious fees; indefinite hold then Safe false (130ms)
+    ✔ first challenge opens with 2 eligible jurors; no fictitious fees; indefinite hold then Safe true (133ms)
+    ✔ first challenge opens with 2 eligible jurors; no fictitious fees; indefinite hold then Safe false (136ms)
+    ✔ registered parties are not eligible jurors: filing with only three registered parties cannot select them (73ms)
+    ✔ a registered verifier can file with only two OTHER eligible jurors, but cannot sit on its own challenge (45ms)
+    ✔ adequate verifiers still take the ordinary full-committee path, not immediate Safe arbitration (57ms)
+    ✔ VRF UPDATE: new population after a zero-candidate snapshot cannot replace the fixed jury; Safe remains available (39ms)
+    ✔ appeal opens with only 0 fresh disjoint jurors; original true -> Safe true, exact existing economics (172ms)
+    ✔ appeal opens with only 0 fresh disjoint jurors; original true -> Safe false, exact existing economics (195ms)
+    ✔ appeal opens with only 0 fresh disjoint jurors; original false -> Safe true, exact existing economics (189ms)
+    ✔ appeal opens with only 0 fresh disjoint jurors; original false -> Safe false, exact existing economics (184ms)
+    ✔ appeal opens with only 4 fresh disjoint jurors; original true -> Safe true, exact existing economics (182ms)
+    ✔ appeal opens with only 4 fresh disjoint jurors; original true -> Safe false, exact existing economics (184ms)
+    ✔ appeal opens with only 4 fresh disjoint jurors; original false -> Safe true, exact existing economics (186ms)
+    ✔ appeal opens with only 4 fresh disjoint jurors; original false -> Safe false, exact existing economics (179ms)
+    ✔ adequate fresh appeal jurors still form a five-member disjoint jury (94ms)
+    ✔ VRF UPDATE: new disjoint jurors after a fixed insufficient appeal snapshot cannot substitute; Safe reversal exempts old majority (74ms)
+    ✔ zero-jury challenge filing is allowed at the exact inclusive protected deadline
+    ✔ zero-jury challenge cannot be filed after its protected deadline; no late bypass is added
+    ✔ zero-disjoint-jury appeal filing is allowed at the exact inclusive protected deadline (58ms)
+    ✔ zero-disjoint-jury appeal cannot be filed after its protected deadline (55ms)
+    ✔ pause preserves a zero-jury challenge filing right and then the full existing Draw window (53ms)
+    ✔ pause preserves a zero-disjoint appeal filing right and then its full protected Draw window (78ms)
+    ✔ an already expired zero-jury challenge filing window is never revived by a later pause
+    ✔ an already expired zero-disjoint appeal filing window is never revived by a later pause (55ms)
+    ✔ without an actual timely appeal, a first-jury majority still cannot be bypassed by Safe or registry shortage (58ms)
+    ✔ shortage does not waive the challenge bond, seed or actor rules; failed funding creates no dispute (39ms)
+    ✔ appeal shortage does not waive loser-only permissions, its full bond or one-appeal rule (61ms)
+    ✔ filing with no jury adds no earlier arbiter permission: Draw is inclusive, arbitration strictly afterward (56ms)
+
+  Frozen single VRF2.5 request: LOCAL MOCK ONLY, NO real VRF proof verification
+    ✔ round0: joining, order changes and governance AFTER request cannot change frozen membership, weights, size or voting clocks (246ms)
+    ✔ round0: REGRESSION (pause/jury fix): a predicted juror cannot exit, recover the bond and re-register to send the case to Safe (40ms)
+    ✔ round0: a frozen candidate cannot exit and rejoin with a larger bond; the frozen lottery weight is unchanged (41ms)
+    ✔ round0: an unselected candidate stays held until seating, then exits with its full bond; the fixed jury is unchanged
+    ✔ round0: new population cannot repair a snapshot that was insufficient at request time (55ms)
+    ✔ round0: rejected/unfunded MOCK request holds all escrow, is never retried, then Safe verdict true (39ms)
+    ✔ round0: rejected/unfunded MOCK request holds all escrow, is never retried, then Safe verdict false (44ms)
+    ✔ round0: late result, callback replay after arbitration, and callback after final settlement cannot revive draw (58ms)
+    ✔ round0: callback before deadline and selection AT inclusive deadline work; no blockhash retarget after300 blocks
+    ✔ round0: pause protects request clock, callback (selection + hold) stays bounded and seating remains permissionless while paused
+    ✔ round1: joining, order changes and governance AFTER request cannot change frozen membership, weights, size or voting clocks (92ms)
+    ✔ round1: REGRESSION (pause/jury fix): a predicted juror cannot exit, recover the bond and re-register to send the case to Safe (72ms)
+    ✔ round1: a frozen candidate cannot exit and rejoin with a larger bond; the frozen lottery weight is unchanged (68ms)
+    ✔ round1: an unselected candidate stays held until seating, then exits with its full bond; the fixed jury is unchanged (63ms)
+    ✔ round1: new population cannot repair a snapshot that was insufficient at request time (73ms)
+    ✔ round1: rejected/unfunded MOCK request holds all escrow, is never retried, then Safe verdict true (92ms)
+    ✔ round1: rejected/unfunded MOCK request holds all escrow, is never retried, then Safe verdict false (86ms)
+    ✔ round1: late result, callback replay after arbitration, and callback after final settlement cannot revive draw (81ms)
+    ✔ round1: callback before deadline and selection AT inclusive deadline work; no blockhash retarget after300 blocks (58ms)
+    ✔ round1: pause protects request clock, callback (selection + hold) stays bounded and seating remains permissionless while paused (71ms)
+    ✔ EOAs cannot forge callbacks, open/pick/close snapshots, replace coordinator or request again
+    ✔ unknown ids, zero word, duplicate callbacks and consumed callbacks cannot overwrite the first accepted result
+    ✔ malformed authenticated callback fails that request once, without a revert or another random request
+    ✔ parallel jobs fulfilled out of order keep authentic request mapping and domain-separated seeds (53ms)
+    ✔ duplicate request id from a MISBEHAVING MOCK fails the new draw without remapping an old request
+    ✔ actual MOCK subscription exhaustion never spends the marketplace budget or prevents filing (65ms)
+    ✔ available staking changes cannot change weights; inconsistent coverage from a trusted OPERATOR causes no substitution (41ms)
+    ✔ normal penalty in a parallel mission changes live bond but NOT frozen weight; the drawn juror is STILL seated (fix 2, was: Safe) (115ms)
+    ✔ official request tuple/tag, immutable subscription settings, no additional candidate locks and no escrow funding (39ms)
+    ✔ authenticated callback at the exact protected cutoff is accepted, but does not revive selection one second late
+    ✔ an expired request stays expired through a later pause; neither callbacks nor new registrations revive it
+    ✔ request rejection is caught once, does not lose escrow, and funding/reconfiguration of MOCK cannot create a retry
+    ✔ maximum200 candidates / first jury13: snapshot and request fit an explicit16777216gas envelope (1458ms)
+    ✔ maximum200 population / appeal15:187 fixed disjoint candidates, bounded callback (selection + hold) and separate seating (258ms)
+    ✔ malformed request return data from a WRONG-INTERFACE MOCK is terminal and cannot roll back an otherwise timely filing (49ms)
+
+  Approved rule: unrevealed hidden checks do NOT count against the provider (read-only status, LOCAL PROTOTYPE)
+    ✔ the new function is read-only; the module still has exactly two write functions (190ms)
+    ✔ nothing registered (normal mission, unknown job): hidden checks do not count
+    ✔ registered but NOT revealed: false at every stage (open, assigned, delivered, disputed); failed reveals change nothing
+    ✔ after a VALID reveal (exact bytes, after delivery): the hidden checks may count (pass/fail still decided off-chain)
+    ✔ no automatic payment and no automatic creator penalty: an unrevealed code mission and a normal mission settle identically under the existing Safe path (64ms)
+
+  MissionTerms split: rules bound per mission (LOCAL PROTOTYPE)
+    ✔ wiring: module deployed by the marketplace constructor, immutable market address, no setter/owner/proxy surface (271ms)
+    ✔ forgery: EOAs, the Safe arbiter, admin and a second marketplace cannot bind; only the immutable marketplace can (79ms)
+    ✔ rule changes: same authority as before (marketplace DEFAULT_ADMIN_ROLE), Safe/arbiter/EOA rejected, role changes follow the marketplace
+    ✔ every stage, first round + jury appeal: rules changed at EACH stage never alter the mission; a parallel newer mission uses its own rules; funds conserved (290ms)
+    ✔ Safe 2-of-3 arbitration through the new layout: rule change mid-Draw does not move the eligibility time; 1 signature fails, 2 succeed, no replay (63ms)
+    ✔ pause: rule changes while paused do not touch the pause-aware appeal deadline of an existing mission (58ms)
+    ✔ new missions created after a change get the new version; quotes show current rules only
+
+  DIAGNOSTIC A: staking OPERATOR_ROLE powers (role now restricted to the official marketplace — protection 3)
+    ✔ inventory: only the marketplace holds OPERATOR_ROLE; staking admin = timelock; operator-only functions are exactly lock/unlock/slash; no rate/reward/recipient setter exists (215ms)
+    ✔ FIXED (protection 3): no NEW operator: EOA and one-person contract refused even after Safe 2-of-3 + 48h; Safe direct refused; marketplace still the operator (51ms)
+    ✔ ROLE POWER (shown by impersonating the official marketplace; no other holder possible) EXAMPLE 1: once granted, an operator can lock ANY staker without consent (exit blocked) and slash the whole stake TO ITSELF
+    ✔ ROLE POWER (shown by impersonating the official marketplace; no other holder possible) EXAMPLE 2: an operator can UNLOCK marketplace collateral; the verifier then withdraws while the marketplace still counts the bond, and exit later reverts
+    ✔ ROLE POWER (shown by impersonating the official marketplace; no other holder possible) EXAMPLE 3: operator cannot touch unbonding stake, accrued rewards, or other stakers balances; but slashing changes future reward shares
+
+  DIAGNOSTIC B: marketplace treasury (approved change: new split + frozen address)
+    ✔ who can set it: only the timelock (Safe 2-of-3 + 48h); Safe direct, deployer and owners refused; event carries only the new address
+    ✔ when fees go there: only when the PROVIDER is paid (finalizeJob or provider-wins); 1000 SUPER job -> fee 50 = treasury 25 + stakers 15 + burn 10; creator-wins -> 0 (no fee at all) (48ms)
+    ✔ zero address is accepted (constructor and setTreasury); a job created while it is zero sends its treasury share to stakers: 40 (= 15 + 25) SUPER (79ms)
+    ✔ FIXED: mid-mission change -> the old mission (held >48h in Safe arbitration) pays its FROZEN creation-time address and share; only new missions use the new address/share (108ms)
+
+  Size-only parameter validation refactor
+    ✔ retains every original rejection predicate and both window boundaries (284ms)
+    ✔ retains acceptance at valid boundary settings (141ms)
+    ✔ really deploys below EIP-170 with the size limit enabled (75ms)
+
+  PAUSE/JURY FIX adapted by SATURATION FIX: candidate exit-lock + selected hold (LOCAL PROTOTYPE, MOCK VRF)
+    ✔ right after filing (before any VRF result) every frozen candidate is exit-locked but holds NO capacity; non-candidates can leave (272ms)
+    ✔ no VRF result before the Draw deadline: the case still goes to Safe, and the whole list is released exactly once (no double release at arbitration) (73ms)
+    ✔ Safe escalates atomically from Draw (arbitrate) and the list is released in that same transaction
+    ✔ result Ready: ONLY the selected hold the penalty (same tx as the result); nobody seats before the deadline: unseated close releases holds and list once (41ms)
+    ✔ late result after the deadline (engine Closed by the callback) and malformed callback (Failed after request): list stays exit-locked until escalation, then released; no capacity held meanwhile (52ms)
+    ✔ draw that fails AT freeze (too few candidates, or request refused) locks nobody; candidates may leave at once; Safe path after the deadline unchanged (114ms)
+    ✔ seating turns the selected hold into a seat reservation and frees every candidate; full settlement leaves nothing held anywhere (69ms)
+    ✔ two open draws: exit-locks add up, capacity does NOT (both lists full); each draw releases only its own lock/hold (73ms)
+
+  Pause protection: Unix API, boundaries, multiple windows and unchanged voting
+    ✔ missing windows stay zero and pause authorization/repeated calls remain protected (135ms)
+    ✔ without pauses the effective current window equals its original Unix deadline (171ms)
+    ✔ multiple pauses preserve remaining challenge time during each pause and after resume (158ms)
+    ✔ a window starting after earlier pauses receives no credit for those earlier pauses (146ms)
+    ✔ different jobs retain their own start points across a common pause (154ms)
+    ✔ submission during a pause starts a full protected challenge period at resume (140ms)
+    ✔ PAUSE/SATURATION FIX: no verdict can be recorded during pause; after resume the full appeal period starts (151ms)
+    ✔ an already expired challenge window never revives after a pause (127ms)
+    ✔ an already expired appeal window never revives after a pause (165ms)
+    ✔ challenge remains inclusive at its effective boundary after a pause (143ms)
+    ✔ payment is forbidden at the exact effective challenge deadline, then allowed afterward (141ms)
+    ✔ appeal remains inclusive at its effective boundary after a pause (182ms)
+    ✔ settlement is forbidden at the effective appeal deadline, then duties and collateral settle correctly (190ms)
+    ✔ PAUSE/SATURATION FIX (N4): voting deadlines are frozen during the marketplace pause; remaining vote time is honored at resume (172ms)
+    ✔ PAUSE/SATURATION FIX: no-majority arbitration is blocked during pause (funds stay in escrow); after resume and the remaining reveal time it settles and releases duties/collateral (215ms)
+    ✔ POLICY UPDATE + PAUSE/SATURATION FIX: the no-majority stale route does not run on paused time; after resume it escalates but never splits or unlocks automatically (211ms)
+    ✔ PAUSE/JURY FIX: an appeal window that expired BEFORE the pause can be settled DURING the pause (duties, collateral and payment released) (222ms)
+    ✔ PAUSE/JURY FIX + PAUSE/SATURATION FIX: new activity stays blocked while paused (create, assign, cancel, challenge, appeal); unexpired finalizeJob refused (218ms)
+    ✔ POLICY UPDATE: missing appeal jurors retain the pause-aware Draw deadline and never default-settle (191ms)
+
+  PAUSE/SATURATION FIX (LOCAL PROTOTYPE, MOCK VRF, not deployed, not audited)
+    ✔ (b) REGRESSION round0: once the VRF result is public, the first selected juror cannot exit, re-register or unstake the bond; the planned jury forms (221ms)
+    ✔ (b) REGRESSION round1: once the VRF result is public, the first selected juror cannot exit, re-register or unstake the bond; the planned jury forms (83ms)
+    ✔ (b) REGRESSION with penalty 0 (previous documented limit "penalty 0 => no lock"): candidates are still exit-locked, the planned jury forms (40ms)
+    ✔ (b) REGRESSION during a pause: result delivered while paused, the selected juror still cannot exit; seating while paused works
+    ✔ N1 FIX (spam-first): ten 1-SUPER disputes no longer saturate the verifiers; a real dispute filed meanwhile gets all 10 candidates and a real jury (not the Safe) (273ms)
+    ✔ N1 FIX (real-first): ten 1-SUPER disputes no longer saturate the verifiers; a real dispute filed meanwhile gets all 10 candidates and a real jury (not the Safe) (316ms)
+    ✔ N1 residual (documented): seats still stack, so a real dispute whose penalty equals the whole bond can be blocked by spam juries ALREADY drawn before its result; it then fails cleanly to the Safe, nothing overcommitted (193ms)
+    ✔ STACKING (adapted probe H3): a 1000-bond verifier can be a candidate of two 1000-penalty draws, but once selected by the first public result it is SKIPPED by the second (no stake backs two seats) (427ms)
+    ✔ ATOMICITY (adapted probe H4): drawCommittee running out of gas rolls back everything; Ready state, selected holds and exit-locks stay intact, then a normal call seats the same jury
+    ✔ PAUSE MATRIX: every money/work path while paused, with the escrow change of each real transaction (393ms)
+    ✔ TIMERS: challenge window with 90 s left survives a 30-day pause (still ~90 s after resume)
+    ✔ TIMERS (N4): a committee formed DURING a 30-day pause loses no vote time; nobody is slashed for paused time; full settlement without any penalty (69ms)
+    ✔ TIMERS (N4): a juror who never reveals is slashed only after the ACTIVE reveal window, never for time spent in the pause (76ms)
+    ✔ TIMERS (N6): VRF never answers during a long pause: candidates stay exit-locked (bond intact, never slashed) and are released after resume + remaining Draw window (68ms)
+    ✔ GAS: worst case callback (200 candidates, 13 seats, most candidates already held elsewhere -> skip cap size+MAX_SKIPS reached -> Failed) stays under 80 % of the planned limit (9409ms)
+
+  LOCAL REVIEW: 11 cases now FIXED (8 parameters + shared collateral + frozen treasury address); other RISK cases remain reproductions (pending decisions)
+    ✔ FIXED: provider collateral of an existing Open job keeps the rule bound at creation; new jobs use the new rule (227ms)
+    ✔ FIXED: an existing Assigned job keeps its original challenge window at submission
+    ✔ POSITIVE: already-open challenge window is not changed by later parameter updates
+    ✔ FIXED: challenge bond, vote fee, penalty and slash shares come from the rules bound at job creation (48ms)
+    ✔ FIXED: first jury size and Draw duration for an old job follow its bound rules, not settings at filing
+    ✔ FIXED: raising the current registry minimum does not exclude candidates that met the old job rule; registry entry uses the new minimum (41ms)
+    ✔ FIXED: appeal window is the job rule even if settings change before the first verdict is recorded (68ms)
+    ✔ POSITIVE: opened appeal deadline remains inclusive and pause-aware after live settings change (74ms)
+    ✔ FIXED: appeal bond multiplier and appeal size stay those of the job; no mixed old/new terms (57ms)
+    ✔ FIXED: appeal uses the job rules for size, vote clocks and Draw duration (86ms)
+    ✔ POSITIVE: existing job fee rates are snapshotted at creation rather than changed by setFees
+    ✔ EXISTING CLOCK POLICY: delivery deadline continues during pause; PAUSE/SATURATION FIX: the refund itself (reclaimExpired) waits for unpause
+    ✔ PAUSE/SATURATION FIX (N4): voting clocks freeze during pause (no real-time race, no escalation on paused time); unresolved funds still need Safe, not a default payout (44ms)
+    ✔ FIXED: one1000 bond can no longer back TWO1000-penalty seats; second dispute gets no reserved juror and waits for Safe, reverse=false (119ms)
+    ✔ FIXED: one1000 bond can no longer back TWO1000-penalty seats; second dispute gets no reserved juror and waits for Safe, reverse=true (166ms)
+    ✔ RISK: admin can grant an EOA arbiter role and settle without any Safe signature (39ms)
+    ✔ FIXED (LOCAL guard, approved): two local Safe owners can NO LONGER change threshold to 1; one-signature arbitration still fails (unguarded reproduction: test/roles-guard.test.js) (44ms)
+    ✔ FIXED (LOCAL guard, approved): two local owners can NO LONGER enable a module; module path stays closed (unguarded reproduction: test/roles-guard.test.js) (41ms)
+    ✔ RISK: trusted staking operator can consume a job guarantee outside marketplace accounting and block ordinary payout
+    ✔ FIXED (approved): treasury address is frozen at job creation; a later setTreasury does NOT redirect an existing job fee
+    ✔ POLICY KEPT (approved): zero treasury frozen at creation sends the treasury share to staking (40 = 15 + 25); setting zero later does not change an existing job
+    ✔ RISK/POLICY: rounding dust stays conservatively reserved even after all original positions leave (60ms)
+    ✔ RISK: passive stakes capture rewards deposited DURING the anti-snipe delay after simply waiting
+    ✔ RISK: interaction during eligibility delay discards growth while an otherwise identical passive account retains it
+    ✔ EXISTING POLICY: a1wei restake resets eligibility for the entire position, including already accrued rewards
+    ✔ EIP170 ACTIVE: direct per-job full-policy snapshot candidate exceeds limit and cannot deploy
+
+  Per-seat penalty reservation (LOCAL PROTOTYPE)
+    ✔ each seat reserves exactly the frozen max penalty in both rounds; released at settlement (jury appeal reverse=false) (357ms)
+    ✔ each seat reserves exactly the frozen max penalty in both rounds; released at settlement (jury appeal reverse=true) (160ms)
+    ✔ Safe 2-of-3 settlement also releases reservations; 1 signature leaves them in place (68ms)
+    ✔ eligibility uses UNRESERVED bond at candidate freeze (before the VRF request); a larger bond can hold two seats (59ms)
+    ✔ reserved stake cannot be withdrawn: a seated juror can no longer even exit (StakeReserved), bond stays locked, staking refuses to unstake it
+    ✔ PAUSE/SATURATION FIX: concurrent freezes share candidates without holding capacity; the first PUBLIC result holds its selected, the second skips them and fails to Safe; no stake backs two seats (146ms)
+
+  Governance: admin = 48h timelock controlled by the local Safe 2-of-3 (LOCAL PROTOTYPE)
+    ✔ wiring: no EOA holds admin on marketplace, staking or timelock; Safe holds proposer/executor/canceller, arbiter and marketplace pauser (244ms)
+    ✔ parameter change: Safe 2/2-of-3 schedules, executes only after 48h; 1 signature, owner EOA, Safe-direct and short delay all fail (67ms)
+    ✔ granting ARBITER_ROLE (or any role) needs the 48h timelock; Safe cannot grant directly (41ms)
+    ✔ the 48h floor cannot be lowered (construction or delayed updateDelay) (53ms)
+    ✔ arbitration stays immediate for the Safe (ARBITER_ROLE, not delayed) and still needs 2 signatures (139ms)
+    ✔ FIXED (approved protection 1): the timelock can NO LONGER grant PAUSER_ROLE to an EOA, even after the 48h delay
+
+  Reward-accounting correction: funding, claims, transitions and dust
+    ✔ queued funds with zero supply are distributed once when supply becomes available (64ms)
+    ✔ zero RPT increments retain whole tokens in queue until an increment is representable (70ms)
+    ✔ proportional exact payouts are independent of claim order: reverse=false (64ms)
+    ✔ proportional exact payouts are independent of claim order: reverse=true (61ms)
+    ✔ an eligible account keeps previously earned integer rewards through a re-stake eligibility reset (46ms)
+    ✔ stake/unbond/slash transitions preserve backing and already accrued rewards (65ms)
+    ✔ zero supply after full unstake retains old claims, and newly queued funds are not double counted (56ms)
+    ✔ BEFORE (frozen copy): account-level fractional dust stayed stuck; zero-valued claims did not make it withdrawable (117ms)
+    ✔ FIXED: the same sequence pays each account its own carried fractions (A 2 wei, B 3 wei); nothing left reserved (130ms)
+    ✔ retains existing silent-cooldown behavior: deposits can accrue after eligibility without an intervening interaction (47ms)
+    ✔ interacting-cooldown: unbond interaction still discards the account's cooldown growth; it is requeued (not stuck) and stays solvent (63ms)
+    ✔ normal 18-decimal holdings receive exact funded proportional rewards when division is exact (72ms)
+    ✔ deterministic mixed-operation funding invariant, seed 1 (510ms)
+    ✔ deterministic mixed-operation funding invariant, seed 7 (398ms)
+    ✔ deterministic mixed-operation funding invariant, seed 29 (418ms)
+    ✔ deterministic mixed-operation funding invariant, seed 101 (357ms)
+    ✔ deterministic mixed-operation funding invariant, seed 2026 (422ms)
+    ✔ deterministic mixed-operation funding invariant, seed 65537 (476ms)
+
+  PROTECTION 1 — important roles never go to a personal account (EOA); control in the 48h timelock (LOCAL ONLY)
+    ✔ after local deployment the deployer keeps NO role anywhere; every role holder is the timelock, the Safe, or (operator) the OFFICIAL marketplace (244ms)
+    ✔ EXAMPLE: after the full 48h, giving PAUSER_ROLE of the marketplace to a personal account FAILS (real Safe 2-of-3 path and precise error)
+    ✔ every important role on every contract is refused for an EOA, also for a Safe OWNER key and the deployer, after 48h (213ms)
+    ✔ allowed: PAUSER/ARBITER -> the official Safe; admin -> only the timelock (admin to the Safe refused: it would skip the 48h); a one-person CONTRACT gets no important role
+    ✔ staking OPERATOR_ROLE (protection 3): never an EOA, and never an arbitrary contract either — only the official marketplace
+    ✔ no bypass: batch with a hidden EOA grant is refused as a whole; Safe/EOA cannot grant directly; nobody can call updateSafe directly
+    ✔ official Safe change ONLY through the 48h timelock: EOA or unguarded Safe refused; a new guarded 2-of-3 Safe accepted and roles moved in the same batch (175ms)
+    ✔ timelock construction refuses: zero official marketplace, EOA proposer, unguarded Safe, extra admin, proposer != executor, delay < 48h (83ms)
+
+  PROTECTION 3 — staking OPERATOR_ROLE only for the OFFICIAL marketplace; marketplace change only via the 48h timelock (LOCAL ONLY)
+    ✔ EXAMPLE (Alice 5 000 SUPER): a one-person contract asks for OPERATOR_ROLE through the FULL real path (Safe 2-of-3, 48h) -> REFUSED; Alice keeps 5 000 and can leave; the marketplace stays the only operator (47ms)
+    ✔ no bypass: hidden operator grant inside a batch refused as a whole; Safe/timelock/old-style grants refused; nobody can call updateMarket directly
+    ✔ official marketplace change ONLY through the 48h timelock: EOA, one-person contract, wrong staking, same address refused; a real new marketplace accepted, then operator granted in the same batch; the OLD one can no longer receive the role (155ms)
+    ✔ LIMIT (documented): a contract that LIES in its views (fake marketplace) passes updateMarket IF Safe 2-of-3 approves and nobody reacts during the public 48h
+
+  PROTECTION 2 — SafeLocalGuard on the LOCAL test Safe only (SafeL2 1.4.1, 3 owners, threshold 2)
+    ✔ installed on the LOCAL Safe via the official setGuard (ERC165 0xe6d7a83a); refuses to touch the real mainnet Safe address
+    ✔ EXAMPLE: threshold to 1 REFUSED (and to 0); threshold 3 allowed
+    ✔ owners: add with threshold 1 refused; add with 2 ok; remove down to 2 owners ok; removing to 1 owner (or threshold 1) refused; swap ok (79ms)
+    ✔ modules: enableModule refused; guard removal (setGuard 0) and replacement refused
+    ✔ PAUSE/JURY/GUARD FIX: setFallbackHandler (0xf08a0323) refused even with 2 of 3 signatures; handler slot unchanged; unguarded Safe CAN change it (89ms)
+    ✔ DELEGATECALL refused (it could rewrite the Safe storage); after-execution catch-all refuses a Safe without this guard / with a module (52ms)
+    ✔ normal Safe work still passes the guard: immediate pause/unpause (2 sigs), timelock scheduling, 1 signature still refused (GS020)
+    ✔ REPRODUCTION without the guard (earlier risk): an unguarded local Safe CAN drop to threshold 1 and enable a module (54ms)
+
+  Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY, not production ready)
+    ✔ uses only chain31337; unmodified published Safe runtime, initialized 2/3, no modules, LOCAL guard installed, sole arbiter (214ms)
+    ✔ 0 Safe signature(s) fail, funds/state/nonce unchanged (66ms)
+    ✔ 1 Safe signature(s) fail, funds/state/nonce unchanged (49ms)
+    ✔ duplicating one signer is not two approvals; an outsider signature also fails (61ms)
+    ✔ distinct local owners 0+1 approve actual Safe execution (82ms)
+    ✔ distinct local owners 0+2 approve actual Safe execution (69ms)
+    ✔ distinct local owners 1+2 approve actual Safe execution (66ms)
+    ✔ owners and unauthorized EOA cannot call the marketplace directly (70ms)
+    ✔ replay and fresh duplicate settlement cannot pay twice or decrement duties twice (80ms)
+    ✔ EIP712 chain domain and verdict calldata are bound to the signatures (49ms)
+    ✔ zero/one signature never causes a timeout exit, even after ten simulated years (116ms)
+    ✔ first-round missing jury: no cancellation; late Safe verdict true uses existing binary economics (97ms)
+    ✔ first-round missing jury: no cancellation; late Safe verdict false uses existing binary economics (102ms)
+    ✔ first-round no majority: late Safe verdict true, exact fees/slashes/duties and no residual escrow (93ms)
+    ✔ first-round no majority: late Safe verdict false, exact fees/slashes/duties and no residual escrow (105ms)
+    ✔ appeal draw, original true: hold indefinitely, then Safe may uphold; no appeal-default payout (142ms)
+    ✔ appeal draw, original false: hold indefinitely, then Safe may uphold; no appeal-default payout (139ms)
+    ✔ appeal voting, original true: hold indefinitely, then Safe may uphold; no appeal-default payout (162ms)
+    ✔ appeal voting, original false: hold indefinitely, then Safe may uphold; no appeal-default payout (183ms)
+    ✔ APPROVED: Safe reverses appeal draw, original true; former majority exempt, complete binary settlement (204ms)
+    ✔ APPROVED: Safe reverses appeal draw, original false; former majority exempt, complete binary settlement (239ms)
+    ✔ APPROVED: Safe reverses appeal voting, original true; former majority exempt, complete binary settlement (278ms)
+    ✔ APPROVED: Safe reverses appeal voting, original false; former majority exempt, complete binary settlement (300ms)
+    ✔ APPROVED exemption is NOT amnesty: round-0 non-revealer and appeal non-revealer still penalized, original true (134ms)
+    ✔ APPROVED exemption is NOT amnesty: round-0 non-revealer and appeal non-revealer still penalized, original false (156ms)
+    ✔ Safe can atomically escalate an expired appeal Draw and reverse, without a separate keeper transaction (130ms)
+    ✔ Safe cannot decide Open/Completed/Decided jobs, or a Draw before its fixed deadline (83ms)
+    ✔ neither Safe nor permissionless escalation can override a valid current jury majority (68ms)
+    ✔ ordinary appeal-jury reversal false -> true retains original-majority penalties; current jury majority protected (120ms)
+    ✔ ordinary appeal-jury reversal true -> false retains original-majority penalties; current jury majority protected (143ms)
+    ✔ Voting cannot escalate at its inclusive reveal deadline, but may immediately afterward
+    ✔ Draw uses active time: multiple pauses freeze remaining time and parameter changes/missing callback cannot extend its snapshot (97ms)
+    ✔ Draw can form a full committee at the exact inclusive boundary
+    ✔ Draw escalation is forbidden at the exact boundary and allowed one second later
+    ✔ a Draw expired before pause stays expired (escalation possible); PAUSE/SATURATION FIX: the Safe decision itself waits for unpause, then settles (49ms)
+    ✔ PAUSE/SATURATION FIX (N4): voting deadlines are frozen during pause (no escalation on paused time); after resume no-majority escrow waits for Safe (74ms)
+    ✔ jurors exiting during indefinite hold cannot unlock their outstanding duty bond (82ms)
+    ✔ settling one of two concurrent disputes never spends the other escrow or releases its duty/provider lock (125ms)
+    ✔ DOCUMENTED TRUST LIMIT: admin can grant another arbiter; role alone does not enforce multisig forever (54ms)
+    ✔ FIXED by the LOCAL Safe guard (approved protection 2): two owners can NO LONGER lower the threshold to 1; one signature still cannot arbitrate (67ms)
+
+  Emergency pause held ONLY by the Safe 2-of-3, immediate (LOCAL PROTOTYPE)
+    ✔ wiring: marketplace PAUSER_ROLE was granted exactly once, to the Safe; no EOA/assistant/timelock/module holds it; token has no EOA role and no pauser (403ms)
+    ✔ pause: one signature fails (GS020); owner+assistant fails (GS026); two distinct Safe owners pause IMMEDIATELY; replay fails
+    ✔ unpause: one signature fails; two distinct owners unpause IMMEDIATELY (no timelock)
+    ✔ unauthorized direct callers are rejected: deployer, each Safe owner EOA, assistant, timelock, staking (51ms)
+    ✔ no bypass: timelock cannot pause/unpause itself; Safe cannot grant PAUSER directly; EOA cannot grant or schedule; a grant needs the full 48h path (69ms)
+    ✔ pause mid-mission (challenge window) preserves the protected deadline; guarded actions blocked; immediate unpause resumes (41ms)
+    ✔ pause during a dispute (draw window) preserves its deadline; Safe arbitration still settles with 2 signatures after unpause (80ms)
+    ✔ 48h timelock still governs parameters while the Safe keeps immediate pause (both paths independent) (49ms)
+
+  R1/R3/R4 retained + R2/R5 new arbitration PROTOTYPE checks
+    ✔ R1 FIXED: two one-unit deposits remain funded and claim succeeds with documented one-unit dust (41ms)
+    ✔ R2 PROTOTYPE: verifier departure cannot cancel or pay a disputed job without verdict (165ms)
+    ✔ R3 FIXED: pause preserves challenge time and blocks premature finalization (124ms)
+    ✔ R4 FIXED: pause preserves appeal time and blocks premature settlement (188ms)
+    ✔ VRF UPDATE: missing callback cannot reroll or extend Draw; escalation retains funds for arbiter (138ms)
+
+  Staking reward dust: BEFORE (frozen copy) vs FIXED (per-account remainder carry) — LOCAL ONLY
+    ✔ S1 frequent claims, 4 odd balances, 120 deposits of ~15 SUPER: BEFORE strands per-claim fractions; FIXED pays each account exactly floor(own exact entitlement) (3596ms)
+    ✔ S2 cross-account fraction (stakes 3 wei / 7 wei, deposit 1 wei): 1 wei stays reserved in BOTH versions — distributing it would need an economic choice (122ms)
+    ✔ S3 ceiling over-reservation: single staker of 3 wei, three 1-wei deposits: 1 wei over-reserved in both (<=1 wei per deposit, owed to nobody) (109ms)
+    ✔ S4 eligibility delay (restake): realistic 4.5 SUPER: BEFORE stuck forever in the reserve; FIXED requeues it for the next deposit (approved rule) (146ms)
+    ✔ S4 eligibility delay (requestUnstake): realistic 4.5 SUPER: BEFORE stuck forever in the reserve; FIXED requeues it for the next deposit (approved rule) (140ms)
+    ✔ S4 eligibility delay (slash): realistic 4.5 SUPER: BEFORE stuck forever in the reserve; FIXED requeues it for the next deposit (approved rule) (134ms)
+    ✔ S4 passive control: the same A who does NOT interact during the delay receives its 4.5 SUPER (existing policy unchanged) (54ms)
+    ✔ FIXED: forfeiting during the delay never changes earned() of anyone else; tokens held stay identical (reserve -> queue only) (59ms)
+    ✔ fuzz seed 3: FIXED stays solvent, never pays above the reserve, and strands no more than BEFORE on the same sequence (971ms)
+    ✔ fuzz seed 11: FIXED stays solvent, never pays above the reserve, and strands no more than BEFORE on the same sequence (915ms)
+    ✔ fuzz seed 42: FIXED stays solvent, never pays above the reserve, and strands no more than BEFORE on the same sequence (1296ms)
+    ✔ fuzz seed 777: FIXED stays solvent, never pays above the reserve, and strands no more than BEFORE on the same sequence (1005ms)
+    ✔ fuzz seed 2026: FIXED stays solvent, never pays above the reserve, and strands no more than BEFORE on the same sequence (897ms)
+    ✔ fuzz seed 9001: FIXED stays solvent, never pays above the reserve, and strands no more than BEFORE on the same sequence (1040ms)
+
+  Requeue of rewards discarded during the eligibility delay (approved rule) — LOCAL ONLY
+    ✔ worked example: 4.5 SUPER discarded (Alice leaves during her delay) + next 15 SUPER deposit = 19.5 SUPER distributed; Alice gets 0 (71ms)
+    ✔ Alice stays staked (restake): 4.5 requeued, she never recovers it as "her part"; at the next deposit she only gets the ordinary pro-rata share of the whole pool (54ms)
+    ✔ Alice stays staked (partialUnstake): 4.5 requeued, she never recovers it as "her part"; at the next deposit she only gets the ordinary pro-rata share of the whole pool (59ms)
+    ✔ Alice stays staked (slash): 4.5 requeued, she never recovers it as "her part"; at the next deposit she only gets the ordinary pro-rata share of the whole pool (55ms)
+    ✔ passive Alice (no action during the delay) is unchanged: she keeps 4.5 SUPER, nothing requeued (existing policy) (52ms)
+    ✔ requeued amount waits in the queue when nobody stakes (zero supply), then goes to the next stakers once only (74ms)
+    ✔ case C (ceiling surplus) also returns to the queue once it sums to 1 wei; case B (fractions held by accounts) stays with the accounts (134ms)
+    ✔ fuzz seed 5: solvent at every step, payouts never exceed deposits, and an account acting during its delay never gains from its own forfeit (568ms)
+    ✔ fuzz seed 13: solvent at every step, payouts never exceed deposits, and an account acting during its delay never gains from its own forfeit (493ms)
+    ✔ fuzz seed 99: solvent at every step, payouts never exceed deposits, and an account acting during its delay never gains from its own forfeit (447ms)
+    ✔ fuzz seed 2027: solvent at every step, payouts never exceed deposits, and an account acting during its delay never gains from its own forfeit (469ms)
+
+  THREE-LIMITS FIX (LOCAL PROTOTYPE, MOCK VRF, not deployed, not audited)
+    ✔ (1) FIX: a real full-bond-penalty dispute whose result needs MORE than 10 skips (many verifiers already drawn on spam seats, enough capacity left) gets a real jury, not the Safe (start code: Failed after 10 skips) (3746ms)
+    ✔ (1) still bounded: when fewer than `size` candidates of the frozen list have free capacity (pool genuinely saturated), the draw fails cleanly to the Safe path; nothing is overcommitted, candidates are released (447ms)
+    ✔ (1) GAS: worst case at the new skip cap (200 candidates, 13 seats, size+40 draws, all but a few saturated) stays under 80 % of the planned callback limit (9846ms)
+    ✔ (2) FIX: a drawn juror slashed on ANOTHER mission (non-reveal) and dropped from the registry before drawCommittee is still seated; the deserved penalty is fully applied (start code: NotEnoughVerifiers -> Safe) (222ms)
+    ✔ (2) no cheap sabotage: a drawn juror who gets himself slashed elsewhere on purpose cannot break the jury, cannot leave, and pays the full penalty; a third party cannot change the jury either (171ms)
+    ✔ (3) FIX: once the result is public a NON-selected candidate is released (releaseCandidate) and can exitVerifier with its bond; selected jurors and the Pending phase stay locked; seating still works, no double release (79ms)
+    ✔ (3) skipped candidates (drawn but without capacity) and every candidate of a Failed draw can be released before the unseated close; the close never double-counts (396ms)
+    ✔ (3) with penalty 0 the selected jurors are still exit-locked after the others are released (fix (b) unchanged), then seated as drawn (45ms)
+
+  Superion V3 USDC payment support (LOCAL PROTOTYPE)
+    ✔ governance & whitelist: only Timelock/admin can whitelist; EOA/zero/SUPER/non-whitelisted/fee-on-transfer rejected (348ms)
+    ✔ budget caps (oracle-free): bounded by min(tokenMaxBudget, maxJobBudget / superPerUnit) and blocked when 0 verifiers (42ms)
+    ✔ USDC job accepted: 1000 USDC paid -> 950 USDC provider, 25 USDC treasury + 25 USDC split in the fee module (FEES-2026-11-26), provider SUPER stake unlocked
+    ✔ USDC job with treasury == address(0) routes fee to fallbackTreasury (Timelock) with 0 stuck USDC
+    ✔ USDC job contested and refunded: creator gets 1000 USDC back; provider SUPER stake slashed 10/10/80 + burned in SUPER (48ms)
+    ✔ USDC job contested and upheld (provider wins): verifiers paid in SUPER, provider gets 950 USDC + unlocked SUPER (43ms)
+    ✔ USDC job cancelJob & reclaimExpired refund exact USDC; de-whitelisting blocks new jobs only
+    ✔ SUPER jobs in the same deployment remain completely unchanged (burn + stSUPER rewards + treasury)
+    ✔ non-1:1 conversion rate (1 USDC = 2 SUPER), 10% max fee cap, and 0-verifier block
+
+  Superion V3 JobMarketplace
+    Params & governance
+      ✔ rejects committee < 3, even appeal size, treasury share > hard cap; mainnet proposal is valid (225ms)
+      ✔ only admin can set params / treasury; arbiter is a dedicated role
+    Fix 6: amounts scale with value
+      ✔ bond / penalty / vote fee = bps of value with floors and caps, bond covers committee fees
+    Fix 8: job value capped by verifier stake
+      ✔ no verifiers => no job; budget <= maxJobStakeBps of total verifier bond
+    Regression: happy path & lifecycle
+      ✔ finalize after challenge period; fee split treasury / burn / stakers (169ms)
+      ✔ cancel, reclaimExpired, pause, provider cannot challenge, creator cannot self-assign
+    POLICY UPDATE: filing possible without a full jury, escrow protected
+      ✔ POLICY UPDATE: insufficient verifiers allow filing but never a free refund or automatic payment (59ms)
+      ✔ POLICY UPDATE: verifier departure retains funded dispute until arbitration, no cancellation payout
+    Fix 1 & 2: committee draw
+      ✔ VRF UPDATE: distinct jury excludes parties; no selection before the MOCK callback, independent of block count (193ms)
+      ✔ VRF UPDATE: one challenge, one request; old blockhash expiry cannot retarget randomness (44ms)
+      ✔ VRF UPDATE: consecutive registration does not impose contiguous seats; 60 exact frozen-sampler checks, NOT anti-Sybil proof (equal 10000 bonds: reservation capacity) (2407ms)
+      ✔ draw is stake-weighted: a 10x-bonded verifier is drawn far more often (961ms)
+    Fix 5 & 7: verifier pay, minority not slashed
+      ✔ equal vote fee to every revealer (incl. minority); minority not slashed; non-revealer slashed; bond remainder to majority (239ms)
+      ✔ non-revealer slashed (scaled penalty); invalid outcome: provider slashed, challenger reimbursed, creator refunded (50ms)
+    Fix 7: appeal round
+      ✔ provider appeals an invalid verdict; disjoint 5-member committee overturns; original majority slashed (318ms)
+      ✔ upheld appeal: appeal bond remainder goes to the appeal majority; one appeal only; deadline enforced (181ms)
+      ✔ POLICY UPDATE: appeal opens without enough disjoint jurors and holds all funds for arbitration (72ms)
+    Fix 4: arbiter & no-majority fallback
+      ✔ POLICY UPDATE: no majority: authorized arbiter without expiry; escalation alone does not settle (57ms)
+      ✔ POLICY UPDATE: absent arbiter means indefinite hold, never 50/50; late binary decision remains possible (51ms)
+    ATTACK bribery bounds
+      ✔ max job value <= 50% of total verifier stake; bribing a round-0 majority is exposed to appeal slash (175ms)
+
+  V2.1 reproduction: challenger re-draw via expireUnrevealedChallenge
+    ✔ same-block re-challenge after expiry is possible on V2.1 (fixed in V3) (116ms)
+
+  VRF 2.5 real-ready preparation (LOCAL SIMULATED coordinator, NO proof verification, NOT CONNECTED to Chainlink)
+    ✔ runs only on the in-process Hardhat chain; no configured network has an RPC URL
+    ✔ planned Base Sepolia config is documented but NOT CONNECTED: no subscriptionId, refuses to build, and has no code on the local chain
+    ✔ switching path is CONFIG ONLY: the same engine bytecode accepts any coordinator address with code; fail-fast on zero keyHash/subscription and out-of-range limits (259ms)
+    ✔ engine uses the OFFICIAL VRF 2.5 ABI: request selector/struct from official interface, callback selector from official VRFConsumerBaseV2Plus
+    ✔ freeze then EXACTLY ONE request: snapshot is emitted before the request in the same tx, args match config and VRFV2PlusClient ExtraArgsV1 encoding (39ms)
+    ✔ SIMULATED fulfill (mock, no proof) is what makes the draw possible; committee comes from the frozen population; replay ignored; no new request
+    ✔ callback gas (selection + selected hold, PAUSE/SATURATION FIX) measured locally stays well under the planned callbackGasLimit (2500000)
+    ✔ engine address is predictable (first CREATE of the market) so addConsumer can be prepared before the first dispute
+    ✔ coordinator refuses the request (simulates: consumer not added / invalid subscription) -> Failed, never retried, stays for the Safe path
+    ✔ local simulated config builder refuses anything but Hardhat 31337 (guard is explicit)
+
+
+  382 passing (1m)
+
+
+real	1m21.325s
+user	0m56.952s
+sys	0m17.742s

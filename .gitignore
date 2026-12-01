@@ -22,3 +22,6 @@ certificates/node_modules/
 certificates/cache/
 certificates/artifacts/
 certificates/logs/
+
+# node_modules is a symlink in this copy (pattern with slash does not match a symlink)
+node_modules

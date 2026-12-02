@@ -31,7 +31,7 @@ describe('Approved fee split 25/15/10 + treasury address frozen per mission (LOC
   const f=await loadFixture(fx),id=await H.completed(f);await H.keep(f,[]);await H.fileChallenge(f,id);await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);await f.market.resolveStale(id);
   const b=await balances(f),ch0=await f.token.balanceOf(f.challenger.address),pst0=await f.staking.balanceOf(f.provider.address),blk=await ethers.provider.getBlockNumber();
   await H.arbitrate(f,id,false);const a=await balances(f);
-  expect(a.treasury).to.equal(b.treasury);expect((await f.market.queryFilter(f.market.filters.TreasuryPaid(),blk+1)).length).to.equal(0);
+  expect(a.treasury).to.equal(b.treasury);/*FEES-2026-11-26 adapted: TreasuryPaid now emitted by the fee module*/const fm=(await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor()));expect((await fm.queryFilter(fm.filters.TreasuryPaid(),blk+1)).length).to.equal(0);
   const r={creator:a.creator-b.creator,challenger:(await f.token.balanceOf(f.challenger.address))-ch0,treasury:a.treasury-b.treasury,stakersRewards:a.rewards-b.rewards,burned:b.supply-a.supply,providerStakeSlashed:pst0-await f.staking.balanceOf(f.provider.address)};
   expect(r.creator).to.equal(S('1000'));// budget refunded in full; existing guarantee-slash rules unchanged
   evidence.push({case:'(b) creator wins: actual behaviour',...fmt(r),note:'fee split not applied: treasury receives 0'});
@@ -42,7 +42,7 @@ describe('Approved fee split 25/15/10 + treasury address frozen per mission (LOC
   await H.keep(f,[]);await H.fileChallenge(f,id);await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);await f.market.resolveStale(id);await time.increase(30*86400);
   const b=await balances(f),blk=await ethers.provider.getBlockNumber();await H.arbitrate(f,id,true);const a=await balances(f);
   expect(a.treasury-b.treasury).to.equal(S('25'));expect(a.outsider).to.equal(b.outsider);
-  const ev=await f.market.queryFilter(f.market.filters.TreasuryPaid(),blk+1);expect(ev.length).to.equal(1);expect(ev[0].args.treasury).to.equal(f.treasury.address);expect(ev[0].args.amount).to.equal(S('25'));
+  /*FEES-2026-11-26 adapted: TreasuryPaid now emitted by the fee module*/const fm=(await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor()));const ev=await fm.queryFilter(fm.filters.TreasuryPaid(),blk+1);expect(ev.length).to.equal(1);expect(ev[0].args.treasury).to.equal(f.treasury.address);expect(ev[0].args.amount).to.equal(S('25'));
   for(const v of f.vs.slice(0,5))await f.market.connect(v).registerVerifierWithStake(S('1000'));
   const fresh=await H.completed(f);expect((await f.market.jobs(fresh)).treasury).to.equal(f.outsider.address);const rn=await finalize(f,fresh);expect(rn.outsider).to.equal(S('25'));expect(rn.treasury).to.equal(0n);
   evidence.push({case:'(c) frozen address',oldMissionPaidTo:'creation-time treasury',oldMissionAmount:'25',newTreasuryFromOldMission:'0',newMissionPaidTo:'new treasury',newMissionAmount:'25',heldDays:30});

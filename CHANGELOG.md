@@ -2,6 +2,62 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3-hardened — 2 December — security review M1 + Base Sepolia redeploy
+
+- **M1 (`SuperionGovernanceTimelock._execute`)**: `renounceRole` is filtered like `revokeRole` (same `(bytes32, address)`
+  ABI shape). A scheduled `renounceRole(DEFAULT_ADMIN_ROLE, timelock)` now reverts `ProtectedRoleRevocation`
+  (would freeze governance); `(OPERATOR_ROLE, officialMarket)` is refused too for consistency. Tests in
+  `test/audit-h6-m7-h2-2026-12-02.test.js`. Full suite **449 passing, 0 failing**.
+- Redeployed the whole V3 stack on **Base Sepolia only** (see README, "Current Base Sepolia deployment"). Previous
+  testnet stacks are unchanged and obsolete. Nothing on Base mainnet.
+
+## v3-freeze — 2 December (LOCAL ONLY) — Cursor audit H6 + M7 + H2
+
+Nothing deployed, nothing pushed. Applied on branch `v3-freeze-2026-12-01` after Mensur confirmed the three governance hardenings from the Cursor audit of `superion-v3-audit`.
+
+- **H6 (`SuperionGovernanceTimelock._execute`)**: `revokeRole` is now filtered as well as `grantRole`. `revokeRole(OPERATOR_ROLE, officialMarket)` reverts `ProtectedRoleRevocation` (would freeze lock/unlock/slash). `revokeRole(DEFAULT_ADMIN_ROLE, address(this))` is also blocked (would brick governance). Revoking `OPERATOR_ROLE` from a previous, no-longer-official market remains allowed. New public view `isProtectedRoleRevocation`.
+- **M7 (`updateMarket`)**: when a previous official market exists, this same call atomically revokes its `OPERATOR_ROLE` on staking if the timelock is staking admin and the old market still holds the role (no bi-operator window). The new market still receives `OPERATOR_ROLE` via a later (or same-batch) `grantRole`. Constructor still forbids `officialMarket == address(0)`; if the timelock is not staking admin the revoke is skipped rather than reverting the switch. Settle or migrate open jobs on the old market before scheduling `updateMarket`.
+- **H2 (`SuperionMarketV3Seats.setPaymentToken`)**: already enforced since the 1 December freeze (`token.code.length == 0` → `InvalidParams`, including EOAs). Comment only; no new state variable (DELEGATECALL mirror / M5 intact). Disabling a previously allowed ERC-20 (`allowed == false`) still works.
+- Tests: `test/audit-h6-m7-h2-2026-12-02.test.js` (6 new) plus the existing `roles-guard` market-change case updated for the atomic revoke. Full suite **445 passing, 0 failing** (`test-results-audit-h6-m7-h2-2026-12-02.log`). Bytecode (EIP-170 24,576): timelock 8,454 B, staking 13,046 B (unchanged), market 23,925 B (unchanged), seats 10,889 B (unchanged).
+
+## v3-freeze — 1 December (LOCAL ONLY) — Cursor audit C1 + H3
+
+Nothing deployed, nothing pushed. Applied on branch `v3-freeze-2026-12-01` after Mensur confirmed the two small code locks from the Cursor audit of `superion-v3-audit`.
+
+- **C1 (`SuperionStakingV2`)**: `depositRewards` reverts `QueueRecipientNotSet` when `totalSupply() == 0` and `queueRecipient == address(0)`. A leftover `queuedRewards` (dust requeued as the last staker leaves) also blocks the first `stake` until the admin calls `setQueueRecipient` (which flushes the file). Constructor and storage layout unchanged. The 1-wei capture is closed.
+- **H3 (`SuperionMarketV3Seats.setPaymentToken`)**: new public `constant MAX_SUPER_PER_UNIT = 1e24` (no storage slot, DELEGATECALL mirror / M5 intact). `setPaymentToken` reverts `InvalidParams` if `allowed && superPerUnit > MAX_SUPER_PER_UNIT`. 1e24 is far above realistic USDC(6)→SUPER(18) rates (1e12 / 1e15 / 1e18) and keeps `feesFromBond * r` well below `2^256-1` for any budget reachable with finite verifier stake.
+- Tests: `test/audit-c1-h3-2026-12-01.test.js` plus updates to the staking queued / requeue / dust / reward-accounting suites. Full suite **439 passing, 0 failing** (`test-results-audit-c1-h3-2026-12-01.log`). Bytecode (EIP-170 24,576): staking 13,046 B, market 23,925 B (unchanged), seats 10,889 B.
+
+## v3-freeze — 1 December (LOCAL ONLY, not deployed, not audited) — four protections before freezing V3
+
+Nothing deployed (no testnet, no mainnet), nothing pushed. Branch `v3-freeze-2026-12-01`.
+
+- **Bounded pause** (`pause`, `unpause`, new permissionless `unpauseIfExpired`): a pause *episode* lasts at most
+  `MAX_PAUSE_DURATION` = 14 days (wall clock) after its first pause; then anyone can unpause. Unpausing and re-pausing
+  quickly does NOT reset the 14 days. After a full episode no new pause is accepted before `PAUSE_COOLDOWN` = 2 days of
+  unpaused time (user grace window). Short pause/unpause cycles inside one episode work as before (same clock anchor).
+  New getters `pauseEpisodeStart`, `lastUnpause`; error `PauseCooldown`; event `PauseExpired`.
+- **Arbiter safety exit** (`emergencyRelease(jobId)`, permissionless): only after `ARBITER_TIMEOUT` = 30 days of ACTIVE
+  time (pauses excluded) in `Phase.Arbitration` with no arbiter decision; blocked while paused. Appeal round: the round-0
+  jury outcome is applied exactly as `arbitrate(jobId, outcomeValid)` would. Round 0 (draw failed / no majority): neutral
+  unwind, nobody penalized: creator refunded, provider stake unlocked, revealing jurors paid their vote fee, challenger gets
+  the bond remainder; status `Refunded`. The arbiter keeps priority until someone calls it. New getter `arbitrationSince`,
+  event `ArbiterTimedOut`.
+- **Pull fallback for payouts**: every outgoing payment to a person (provider payout, creator refund/cancel, juror fees and
+  rewards, challenger/appellant/provider bond remainders, challenger slash share) first tries a direct transfer; if it fails
+  (e.g. USDC address blacklisted by Circle) the amount is credited to `pendingWithdrawals[token][account]` (event
+  `PaymentDeferred`) and the settlement completes. `withdraw(token)` pays msg.sender only (never redirected). Transfers to
+  the fee module stay strict. Treasury share was already pull-protected in `SuperionFeeDistributor`.
+- **Fee split aligned** (`scripts/v3/config.cjs`): new `FEE_SPLIT_2026_11_26` = 10 % fee = 5 % company + 2.5 % active
+  verifiers + 2 % stakers + 0.5 % burn; `MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL` now uses it (was 2.5 % fee / 40 % burn /
+  0 treasury / 0 verifiers). The historical test fixture `MARKETPLACE_V3_PARAMS_TESTNET` is unchanged (used by ~400 tests).
+- EIP-170: `setPaymentToken`, `exitVerifier`, `pause`, `unpause` bodies moved verbatim to `SuperionMarketV3Seats` (same ABI
+  through market stubs, same roles/events). Market runtime 23,925 B (limit 24,576), module 10,814 B. Storage: 4 new
+  variables appended at the end of `MarketV3Base` and mirrored in the module (layout test passes).
+- Tests: `test/freeze-protections-2026-12-01.test.js` (20 new) + `contracts/test/MockUSDCBlacklist.sol`. Full suite
+  **433 passing, 0 failing** (`test-results-freeze-2026-12-01.log`). Slither: `slither-2026-12-01.txt/json` (triaged, see
+  `FREEZE-2026-12-01-FR.md`).
+
 ## v3.2-usdc — 25 November (published) — USDC payment market on Base Sepolia
 
 Base Sepolia testnet only, not audited. Deployed 21 November; USDC allow-listed through the timelock on 24 November.
@@ -83,3 +139,22 @@ Addresses, bytecode check and smoke-test transactions: see [README](README.md).
 
 First public snapshot (commit `5036bd8`): `SuperionJobMarketplaceV3` with blockhash-based committee draw,
 21 tests. Kept unchanged under the tag `audit-v3-snapshot-1`.
+
+## 2026-11-29: absent verifier rule (LOCAL ONLY, not deployed, not audited)
+- A juror who does not vote is no longer slashed nor suspended from the active-verifier fee pool; it only gets no vote fee (`VerifierAbsent` event).
+- New mission parameter `responseWindow` (default 600 s, bounds 300 s .. 1 day): a seated juror must commit before `seatDeadline`.
+- `replaceAbsent(jobId, seat)` / `seatReplacement(jobId)`: permissionless VRF replacement (size-1 draw on the same FrozenVrfDraw engine,
+  keys >= 2), excluding everyone who sat on the job and the parties; at most committee-size requests per round; one pending at a time.
+- Jury seating code moved to the delegatecall-only module `SuperionMarketV3Seats` (EIP-170); storage moved verbatim to `MarketV3Base`
+  (layout unchanged, 3 mappings appended; checked by test). Market constructor takes the module address as a new last argument.
+- Overturned-majority slash (appeal) unchanged. Tests: 399 passing (382 before + 17 new; 18 old tests updated).
+
+## 2026-11-29 (v2): small no-reveal penalty, 2 h response window, replace keeper (LOCAL ONLY, not deployed, not audited)
+- New mission parameter `noRevealPenaltyBps` (default 1000 = 10 % of the dispute's duty penalty, max 2500, 0 = off), bound per mission.
+  Only a juror who COMMITTED but never REVEALED pays it (VerifierPenalized, burned like other slashes). No fee-pool suspension.
+  Pure no-shows (no commit) still lose nothing. The global registry rule still applies (bond below min stake => leaves the list).
+- Config default `responseWindow` = 7200 s (2 h, Mensur 29 Nov 14:40); bounds unchanged (5 min .. 1 day); 600 s for fast testnet tests.
+  A replacement needs `voteCommitWindow > responseWindow` (recommended >= 2 x, e.g. 4 h for 2 h). Testnet config still has 150 s.
+- `scripts/keeper/replace-keeper.cjs`: keeper bot (ethers v6), env-only config, dry-run, chain allow-list (default 31337),
+  simulate-before-send. `scripts/keeper/e2e-local.cjs`: end-to-end on a local Hardhat node (`keeper-e2e-2026-11-29.json`).
+- Tests: 404 passing (382 before + 22 new; 18 old tests updated).

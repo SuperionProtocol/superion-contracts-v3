@@ -36,13 +36,26 @@ contract MissionTerms {
         uint256 maxPenalty;
         uint256 minVoteFee;
         uint256 maxVoteFee;
+        uint16 verifierShareBps;   // FEES-2026-11-26: share of fee to ACTIVE verifiers (<= MAX_VERIFIER_SHARE_BPS); stakers get the remainder
+        // ABSENT-VERIFIER-2026-11-29: time a seated juror has to COMMIT its vote (default 10 minutes, Mensur 29 Nov).
+        // After it, the seat may be given to a newly drawn verifier (no penalty for the absent one).
+        // Also the time a replacement VRF draw has to be fulfilled and seated. Bounds [MIN_RESPONSE, MAX_RESPONSE].
+        uint32 responseWindow;
+        // NO-REVEAL-PENALTY-2026-11-29 (Mensur): a juror who COMMITTED but never REVEALED loses this share of the
+        // duty penalty (bps of the dispute's `penalty`, which is already reserved on its stake). 0 = off.
+        // Pure no-shows (no commit) are never penalized. Bounds [0, MAX_NO_REVEAL_BPS].
+        uint16 noRevealPenaltyBps;
     }
 
     uint256 internal constant BPS = 10_000;
     uint256 internal constant MAX_FEE_BPS = 1_000;
     uint256 internal constant MAX_TREASURY_SHARE_BPS = 5_000;
+    uint256 internal constant MAX_VERIFIER_SHARE_BPS = 5_000;
     uint256 internal constant MAX_COMMITTEE = 15;
     uint256 internal constant MIN_BOND_FLOOR = 1 ether / 1000;
+    uint256 public constant MIN_RESPONSE = 5 minutes; // ABSENT-VERIFIER-2026-11-29: lower bound (VRF delivery + a human reaction)
+    uint256 public constant MAX_RESPONSE = 1 days;
+    uint256 public constant MAX_NO_REVEAL_BPS = 2500; // NO-REVEAL-PENALTY-2026-11-29: at most 25 % of the duty penalty (stays "small")    // ABSENT-VERIFIER-2026-11-29: upper bound (bounds how long replacements can delay a round)
 
     address public immutable market;
     Params[] private _versions;
@@ -138,6 +151,12 @@ contract MissionTerms {
         return (p.arbitrationWindow, round == 0 ? p.committeeSize : p.appealCommitteeSize, p.voteCommitWindow, p.voteRevealWindow, p.minVerifierStake);
     }
 
+    /// ABSENT-VERIFIER-2026-11-29: the mission's bound response window (seconds, active clock).
+    function responseWindow(uint256 jobId) external view returns (uint256) { return _job(jobId).responseWindow; }
+
+    /// NO-REVEAL-PENALTY-2026-11-29: the mission's bound commit-without-reveal penalty share (bps of the duty penalty).
+    function noRevealPenaltyBps(uint256 jobId) external view returns (uint256) { return _job(jobId).noRevealPenaltyBps; }
+
     /// Same arithmetic as the previous in-marketplace disputeAmounts.
     function amounts(uint256 budget, Params memory p) public pure returns (uint256 bond, uint256 penalty, uint256 voteFee) {
         voteFee = _clamp((budget * p.voteFeeBps) / BPS, p.minVoteFee, p.maxVoteFee);
@@ -155,7 +174,9 @@ contract MissionTerms {
     function _push(Params memory p) internal {
         if (p.feeBps > MAX_FEE_BPS) revert InvalidParams();
         if (p.treasuryShareBps > MAX_TREASURY_SHARE_BPS) revert InvalidParams();
-        if (uint256(p.burnShareBps) + p.treasuryShareBps > BPS) revert InvalidParams();
+        if (p.verifierShareBps > MAX_VERIFIER_SHARE_BPS) revert InvalidParams();
+        // treasury + verifiers + burn <= 100 %; stakers receive the exact remainder, so the split always sums to 100 %.
+        if (uint256(p.burnShareBps) + p.treasuryShareBps + p.verifierShareBps > BPS) revert InvalidParams();
         if (p.challengePeriod < 1 minutes) revert InvalidParams();
         if (p.challengePeriod > 30 days) revert InvalidParams();
         if (p.voteCommitWindow < 1 minutes) revert InvalidParams();
@@ -184,6 +205,8 @@ contract MissionTerms {
         if (p.minPenalty > p.maxPenalty) revert InvalidParams();
         if (p.maxPenalty > p.minVerifierStake) revert InvalidParams();
         if (p.minVoteFee > p.maxVoteFee) revert InvalidParams();
+        if (p.responseWindow < MIN_RESPONSE || p.responseWindow > MAX_RESPONSE) revert InvalidParams();
+        if (p.noRevealPenaltyBps > MAX_NO_REVEAL_BPS) revert InvalidParams();
         _versions.push(p);
         emit ParamsUpdated(_versions.length - 1, p);
     }

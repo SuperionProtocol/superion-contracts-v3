@@ -53,7 +53,9 @@ describe('DIAGNOSTIC A: staking OPERATOR_ROLE powers (role now restricted to the
   const holders=[];for(const e of await g.staking.queryFilter(g.staking.filters.RoleGranted()))if(await g.staking.hasRole(e.args.role,e.args.account))holders.push([e.args.role===R?'OPERATOR':e.args.role===ethers.ZeroHash?'ADMIN':e.args.role,e.args.account]);
   expect(holders).to.deep.equal([['OPERATOR',await g.market.getAddress()],['ADMIN',await g.timelock.getAddress()]]);
   const writes=g.staking.interface.fragments.filter(f=>f.type==='function'&&!['view','pure'].includes(f.stateMutability)).map(f=>f.name).sort();
-  expect(writes).to.deep.equal(['claimRewards','completeUnstake','delegate','delegateBySig','depositRewards','grantRole','lock','renounceRole','requestUnstake','revokeRole','slash','stake','transfer','transferFrom','unlock']);
+  expect(writes).to.deep.equal(['claimRewards','completeUnstake','delegate','delegateBySig','depositRewards','flushQueuedRewards','grantRole','lock','renounceRole','requestUnstake','revokeRole','setQueueRecipient','slash','stake','transfer','transferFrom','unlock']);
+  // QUEUE-FIX-2026-11-29: the only new setter (zero-supply queue recipient) is ADMIN (Timelock) only, not OPERATOR.
+  await expect(g.staking.connect(g.rogue).setQueueRecipient(g.rogue.address)).to.be.revertedWithCustomError(g.staking,'AccessControlUnauthorizedAccount').withArgs(g.rogue.address,ethers.ZeroHash);
   for(const [f,a] of [['lock',[g.alice.address,1]],['unlock',[g.alice.address,1]],['slash',[g.alice.address,1]]])await expect(g.staking.connect(g.rogue)[f](...a)).to.be.revertedWithCustomError(g.staking,'AccessControlUnauthorizedAccount').withArgs(g.rogue.address,R);
   expect(await g.staking.rewardEligibilityDelay()).to.equal(60n);expect(await g.staking.UNBONDING_PERIOD()).to.equal(7n*86400n);// immutable / constant
   evidence.push({case:'inventory',roleHolders:holders,stateChangingFunctions:writes,operatorOnly:['lock','unlock','slash'],noSetterFor:['reward rate','unbonding period','eligibility delay','slash recipient']});

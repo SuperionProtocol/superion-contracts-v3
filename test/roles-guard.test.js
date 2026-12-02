@@ -145,12 +145,13 @@ describe('PROTECTION 3 — staking OPERATOR_ROLE only for the OFFICIAL marketpla
   await expect(g.timelock.connect(s).executeBatch(tg,vals,ds,ethers.ZeroHash,salt)).to.be.reverted; // before 48h
   await time.increase(DELAY);await expect(g.timelock.connect(s).executeBatch(tg,vals,ds,ethers.ZeroHash,salt)).to.emit(g.timelock,'OfficialMarketUpdated').withArgs(M,N);
   expect(await g.timelock.officialMarket()).to.equal(N);expect(await g.staking.hasRole(R,N)).to.equal(true);
-  // one official marketplace at a time: the old one cannot (re)receive the role; it keeps its current role only until revoked (to settle open jobs)
-  expect(await g.timelock.isAllowedRoleRecipient(R,M)).to.equal(false);expect(await g.staking.hasRole(R,M)).to.equal(true);
+  // M7: updateMarket itself revokes OPERATOR_ROLE from the previous official market (no bi-operator window).
+  // The old market cannot (re)receive the role; a later revokeRole of the (already revoked) old market is still allowed (H6 only protects the current official market).
+  expect(await g.timelock.isAllowedRoleRecipient(R,M)).to.equal(false);expect(await g.staking.hasRole(R,M)).to.equal(false);
   await expect((await scheduleAndWait(g,SA,g.staking.interface.encodeFunctionData('revokeRole',[R,M])))()).to.not.be.reverted;
   expect(await g.staking.hasRole(R,M)).to.equal(false);
   await expect((await scheduleAndWait(g,SA,grant(g.staking,R,M)))()).to.be.revertedWithCustomError(g.timelock,'RoleRecipientNotAllowed');
-  evidence.protection3=evidence.protection3||[];evidence.protection3.push({case:'market-change',refused:['EOA','one-person contract','marketplace on another staking','same address','zero'],accepted:'new real marketplace after 48h, operator granted in the same batch',oldMarket:'can no longer receive the role; revoked by a separate 48h operation'});
+  evidence.protection3=evidence.protection3||[];evidence.protection3.push({case:'market-change',refused:['EOA','one-person contract','marketplace on another staking','same address','zero'],accepted:'new real marketplace after 48h, operator granted in the same batch',oldMarket:'OPERATOR_ROLE revoked atomically by updateMarket (M7); can no longer receive the role'});
  });
  it('LIMIT (documented): a contract that LIES in its views (fake marketplace) passes updateMarket IF Safe 2-of-3 approves and nobody reacts during the public 48h',async()=>{
   const g=await loadFixture(gov),R=await g.staking.OPERATOR_ROLE(),SA=await g.staking.getAddress();

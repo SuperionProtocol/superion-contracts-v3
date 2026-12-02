@@ -1,0 +1,62 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1795691685864,
+  "meta": {
+    "name": "Superion V3-fees Base Sepolia : planifier l'activation USDC (schedule, 48 h)",
+    "description": "Safe de TEST uniquement : 0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6 sur Base Sepolia (chainId 84532). NE PAS utiliser le Safe principal 0xB633ae886bbb0939E0cB7130be0D367CED9f87D4. Cette etape planifie setPaymentToken(USDC officiel Circle, autorise, max 3000 USDC, 1 USDC = 1 SUPER) via le Timelock 48 h du nouveau marche 0x5008803935b71E78F1b1dE154F4D5c85009995Ff. Une seule transaction (CALL, pas de MultiSend). Apres execution, attendre 48 heures puis importer safe_batch_execute_usdc_v3fees.json.",
+    "txBuilderVersion": "1.16.5",
+    "createdFromSafeAddress": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+  },
+  "transactions": [
+    {
+      "to": "0x0b853CA97C741688e589344a95156711075c633E",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "name": "schedule",
+        "payable": false,
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "target",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "value",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bytes",
+            "name": "data",
+            "type": "bytes"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "predecessor",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "salt",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "uint256",
+            "name": "delay",
+            "type": "uint256"
+          }
+        ]
+      },
+      "contractInputsValues": {
+        "target": "0x5008803935b71E78F1b1dE154F4D5c85009995Ff",
+        "value": "0",
+        "data": "0xe2795f51000000000000000000000000036cbd53842c5426634e7929541ec2318f3dcf7e000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000b2d05e00000000000000000000000000000000000000000000000000000000e8d4a51000",
+        "predecessor": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "salt": "0x83279793a471011e27169080f08f749468d96d4cf257550b9d06527feac2690a",
+        "delay": "172800"
+      }
+    }
+  ]
+}

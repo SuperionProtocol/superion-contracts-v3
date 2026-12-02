@@ -134,7 +134,8 @@ describe("Superion V3 JobMarketplace", function () {
       await expect(f.market.finalizeJob(id)).to.be.revertedWithCustomError(f.market, "TooEarly");
       await time.increase(P0.challengePeriod + 1);
       const p0 = await bal(f, f.provider), t0 = await bal(f, f.treasury);
-      await expect(f.market.finalizeJob(id)).to.emit(f.market, "TreasuryPaid");
+      // FEES-2026-11-26 adapted: TreasuryPaid is now emitted by the fee module (same arguments)
+      await expect(f.market.finalizeJob(id)).to.emit(await ethers.getContractAt("SuperionFeeDistributor", await f.market.feeDistributor()), "TreasuryPaid");
       const fee = S(1000) * 500n / BPS;
       expect((await bal(f, f.provider)) - p0).to.equal(S(1000) - fee);
       expect((await bal(f, f.treasury)) - t0).to.equal(fee * 5000n / BPS);
@@ -286,7 +287,7 @@ describe("Superion V3 JobMarketplace", function () {
       expect((await f.market.jobs(id)).status).to.equal(Status.Finalized);
       expect(await bal(f, f.market)).to.equal(0n);
     });
-    it("non-revealer slashed (scaled penalty); invalid outcome: provider slashed, challenger reimbursed, creator refunded", async function () {
+    it("non-revealer gets only the SMALL no-reveal penalty since 2026-11-29 (10 % of the scaled penalty); invalid outcome: provider slashed, challenger reimbursed, creator refunded", async function () {
       const f = await loadFixture(fx5);
       const id = await completedJob(f, 2400);
       const c = await challengeAndDraw(f, id);
@@ -297,7 +298,8 @@ describe("Superion V3 JobMarketplace", function () {
       await time.increase(P0.appealWindow + 1);
       await f.market.finalizeDispute(id);
       const [bond, pen, fee] = await f.market.disputeAmounts(S(2400)); // pen = 120 (5 %)
-      expect(await bondOf(f, c[2])).to.equal(S(1000) - pen);
+      expect(pen).to.equal(S(120));
+      expect(await bondOf(f, c[2])).to.equal(S(1000) - pen / 10n); // NO-REVEAL-PENALTY-2026-11-29: 10 % of pen (was the full pen)
       expect((await f.market.jobs(id)).status).to.equal(Status.Refunded);
       expect((await bal(f, f.creator)) - cr0).to.equal(S(2400));
       const rest = S(2400) - 2n * fee;
@@ -415,8 +417,7 @@ describe("Superion V3 JobMarketplace", function () {
       await f.market.connect(f.arbiter).arbitrate(id, false);
       expect((await f.market.jobs(id)).status).to.equal(Status.Refunded);
       expect((await bal(f, f.creator)) - cr0).to.equal(S(100));
-      const [, pen] = await f.market.disputeAmounts(S(100));
-      expect(await bondOf(f, c[2])).to.equal(S(1000) - pen);
+      expect(await bondOf(f, c[2])).to.equal(S(1000)); // ABSENT-VERIFIER-2026-11-29: absent juror not slashed (was S(1000) - pen)
       expect(await bal(f, f.market)).to.equal(0n);
     });
   });

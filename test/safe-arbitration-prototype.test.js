@@ -170,17 +170,17 @@ describe('Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY
   const juryBefore=await Promise.all(c.map(a=>f.token.balanceOf(a)));const d=await f.market.disputes(id);
   await request(f,id);expect(await snapshot(f,id)).to.deep.equal(before);await time.increase(50*365*86400);await arbitrate(f,id,valid);
   const [bond,pen,fee]=await f.market.disputeAmounts(S('1000'));
-  expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000')-pen);
+  expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000')); // ABSENT-VERIFIER-2026-11-29: non-revealer keeps its bond (was 1000-pen)
   const balances=await Promise.all(c.map(a=>f.token.balanceOf(a)));
   if(valid){
    expect(balances[0]-juryBefore[0]).to.equal(fee+bond-2n*fee);expect(balances[1]-juryBefore[1]).to.equal(fee);
    expect((await f.token.balanceOf(f.provider.address))-before.provider).to.equal(S('950'));
-   expect(before.supply-await f.token.totalSupply()).to.equal(pen+S('10'));
+   expect(before.supply-await f.token.totalSupply()).to.equal(S('10')); // no non-reveal burn since 2026-11-29 (was pen+10)
   }else{
    const rest=S('1000')-2n*fee,cShare=rest*d.slashChallengerBps/10000n,vShare=rest*d.slashVerifierBps/10000n;
    expect(balances[0]-juryBefore[0]).to.equal(fee);expect(balances[1]-juryBefore[1]).to.equal(fee+vShare);
    expect((await f.token.balanceOf(f.challenger.address))-before.challenger).to.equal(bond+cShare);
-   expect(before.supply-await f.token.totalSupply()).to.equal(pen+rest-cShare-vShare);
+   expect(before.supply-await f.token.totalSupply()).to.equal(rest-cShare-vShare); // no non-reveal burn since 2026-11-29 (was pen+...)
   }
   await terminal(f,id,c);
  });
@@ -197,7 +197,7 @@ describe('Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY
   for(let i=0;i<c0.length;i++)expect((await f.token.balanceOf(c0[i]))-juryBefore[i]).to.equal(fee);
   const slashRest=S('1000')-3n*fee,cShare=slashRest*d.slashChallengerBps/10000n;
   const vShare=c1.length?slashRest*d.slashVerifierBps/10000n:0n;
-  let expectedBurn=(mode==='voting'?d.penalty:appealLeft);
+  let expectedBurn=(mode==='voting'?0n:appealLeft); // ABSENT-VERIFIER-2026-11-29: appeal non-revealer no longer burned (was d.penalty)
   if(original){
    expectedBurn+=S('10');expect((await f.token.balanceOf(f.provider.address))-before.provider).to.equal(S('950')+(c1.length?0n:bondLeft));
    expect((await f.token.balanceOf(f.treasury.address))-before.treasury).to.equal(S('25'));
@@ -230,7 +230,7 @@ describe('Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY
   const fee=d.voteFee,bondLeft=d.bond-3n*fee,appealFees=BigInt(c1.length?4:0)*fee,appealRefund=d.appealBond-appealFees;
   for(let i=0;i<c0.length;i++)expect((await f.token.balanceOf(c0[i]))-juryBefore[i]).to.equal(fee);
   const rest=S('1000')-3n*fee,cShare=rest*d.slashChallengerBps/10000n,vShare=c1.length?rest*d.slashVerifierBps/10000n:0n;
-  let burned=mode==='voting'?d.penalty:0n;
+  let burned=0n; // ABSENT-VERIFIER-2026-11-29: appeal non-revealer no longer burned (was d.penalty in voting mode)
   if(result){
    expect(appellant.address).to.equal(f.provider.address);
    expect((await f.token.balanceOf(f.provider.address))-before.provider).to.equal(S('950')+appealRefund+(c1.length?0n:bondLeft));
@@ -250,7 +250,7 @@ describe('Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY
    const matching=result?i<2:(i===2||i===3);
    const expected=i===4?0n:fee+(matching?(result?bondLeft/2n:vShare/2n):0n);
    expect((await f.token.balanceOf(c1[i]))-juryBefore[c0.length+i]).to.equal(expected);
-   expect((await f.market.verifiers(c1[i])).bond).to.equal(S('1000')-(i===4?d.penalty:0n));
+   expect((await f.market.verifiers(c1[i])).bond).to.equal(S('1000')); // incl. the non-revealer c1[4] since 2026-11-29
   }
   const settled=await snapshot(f,id),settledNonce=await f.safe.nonce();
   await expect(executeSafeTx(f.safe,f.relayer,prepared)).to.be.revertedWith('GS026');
@@ -262,20 +262,20 @@ describe('Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY
   }
   await solvent(f);
  });
- for(const original of [true,false])it(`APPROVED exemption is NOT amnesty: round-0 non-revealer and appeal non-revealer still penalized, original ${original}`,async function(){
+ for(const original of [true,false])it(`ABSENT-VERIFIER-2026-11-29 (was: NOT amnesty, non-revealers penalized): round-0 and appeal non-revealers are NOT penalized, only unpaid; arbitral exemption unchanged, original ${original}`,async function(){
   const f=await loadFixture(fixture),{id,c0,c1}=await appealCase(f,original,'voting',[original,original,null]);
   const d=await f.market.disputes(id),before=await snapshot(f,id),beforeFees=await Promise.all(c0.map(a=>f.token.balanceOf(a)));
   await arbitrate(f,id,!original);await terminal(f,id,[...c0,...c1]);
   for(let i=0;i<c0.length;i++){
-   expect((await f.market.verifiers(c0[i])).bond).to.equal(S('1000')-(i===2?d.penalty:0n));
+   expect((await f.market.verifiers(c0[i])).bond).to.equal(S('1000'));
    expect((await f.token.balanceOf(c0[i]))-beforeFees[i]).to.equal(i===2?0n:d.voteFee);
   }
-  expect((await f.market.verifiers(c1[4])).bond).to.equal(S('1000')-d.penalty);
-  if(!original)expect(before.supply-await f.token.totalSupply()).to.equal(2n*d.penalty+S('10'));
+  expect((await f.market.verifiers(c1[4])).bond).to.equal(S('1000'));
+  if(!original)expect(before.supply-await f.token.totalSupply()).to.equal(S('10'));
   else{
    const rest=S('1000')-2n*d.voteFee,cs=rest*d.slashChallengerBps/10000n,vs=rest*d.slashVerifierBps/10000n;
    expect((await f.token.balanceOf(f.challenger.address))-before.challenger).to.equal(d.bond+cs);
-   expect(before.supply-await f.token.totalSupply()).to.equal(2n*d.penalty+rest-cs-vs);
+   expect(before.supply-await f.token.totalSupply()).to.equal(rest-cs-vs);
   }
  });
  it('Safe can atomically escalate an expired appeal Draw and reverse, without a separate keeper transaction',async function(){

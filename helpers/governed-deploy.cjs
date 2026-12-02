@@ -15,8 +15,8 @@ async function governedDeploy(ethers,params){
  const {safe,guard}=await deployLocalSafe(ethers,owners,deployer);const S=await safe.getAddress();
  // The marketplace needs the timelock address (admin) and the timelock needs the official marketplace (sole staking
  // operator): the marketplace CREATE address is precomputed from the deployer nonce and ASSERTED after deployment.
- // Order after the timelock: token(+1), staking(+2), VRF mock(+3), createSubscription(+4), fundSubscription(+5), market(+6).
- const n0=await ethers.provider.getTransactionCount(deployer.address),predictedMarket=ethers.getCreateAddress({from:deployer.address,nonce:n0+6});
+ // Order after the timelock: token(+1), staking(+2), VRF mock(+3), createSubscription(+4), fundSubscription(+5), seat module(+6, ABSENT-VERIFIER-2026-11-29), fee module(+7), market(+8).
+ const n0=await ethers.provider.getTransactionCount(deployer.address),predictedMarket=ethers.getCreateAddress({from:deployer.address,nonce:n0+8});
  const timelock=await(await ethers.getContractFactory('SuperionGovernanceTimelock')).deploy(DELAY,[S],[S],ethers.ZeroAddress,predictedMarket);const TL=await timelock.getAddress();
  const token=await(await ethers.getContractFactory('SuperionToken')).deploy(deployer.address);
  const staking=await(await ethers.getContractFactory('SuperionStakingV2')).deploy(await token.getAddress(),deployer.address,60);

@@ -28,10 +28,16 @@ async function claim(f,a){
  await backing(f);
 }
 describe("Reward-accounting correction: funding, claims, transitions and dust",function(){
- it("queued funds with zero supply are distributed once when supply becomes available",async function(){
-  const f=await fixture(),a=f.actors[0];await f.staking.depositRewards(1n);await f.staking.depositRewards(1n);
-  expect(await f.staking.queuedRewards()).to.equal(2n);expect(await f.staking.totalRewardsOwed()).to.equal(0n);
-  await f.staking.connect(a).stake(3n);await time.increase(61);await f.staking.depositRewards(1n);
+ it("C1: queued funds with zero supply cannot accumulate without a queueRecipient; with one they are forwarded, not given to the first staker",async function(){
+  const f=await fixture(),a=f.actors[0],treasury=f.actors[3];
+  await expect(f.staking.depositRewards(1n)).to.be.revertedWithCustomError(f.staking,"QueueRecipientNotSet");
+  expect(await f.staking.queuedRewards()).to.equal(0n);
+  await f.staking.setQueueRecipient(treasury.address);
+  const t0=await f.token.balanceOf(treasury.address);
+  await f.staking.depositRewards(2n);
+  expect(await f.staking.queuedRewards()).to.equal(0n);expect(await f.staking.totalRewardsOwed()).to.equal(0n);
+  expect((await f.token.balanceOf(treasury.address))-t0).to.equal(2n);
+  await f.staking.connect(a).stake(3n);await time.increase(61);await f.staking.depositRewards(3n);
   expect(await f.staking.earned(a.address)).to.equal(3n);expect(await f.staking.queuedRewards()).to.equal(0n);
   await claim(f,a);expect(await f.staking.totalRewardsOwed()).to.equal(0n);
  });
@@ -61,12 +67,17 @@ describe("Reward-accounting correction: funding, claims, transitions and dust",f
   await f.staking.depositRewards(14n);await claim(f,a);await claim(f,b);
   await time.increase(7*24*3600+1);await f.staking.connect(a).completeUnstake();await backing(f);
  });
- it("zero supply after full unstake retains old claims, and newly queued funds are not double counted",async function(){
-  const f=await fixture(),[a,b]=f.actors;await f.staking.connect(a).stake(5n);await time.increase(61);await f.staking.depositRewards(5n);
-  await f.staking.connect(a).requestUnstake(5n);await backing(f);await f.staking.depositRewards(7n);
-  expect(await f.staking.queuedRewards()).to.equal(7n);await claim(f,a);
+ it("zero supply after full unstake retains old claims; new deposits at zero supply require a recipient and are not given to the next staker",async function(){
+  const f=await fixture(),[a,b, ,treasury]=f.actors;await f.staking.connect(a).stake(5n);await time.increase(61);await f.staking.depositRewards(5n);
+  await f.staking.connect(a).requestUnstake(5n);await backing(f);
+  await expect(f.staking.depositRewards(7n)).to.be.revertedWithCustomError(f.staking,"QueueRecipientNotSet");
+  await claim(f,a);
+  await f.staking.setQueueRecipient(treasury.address);
+  const t0=await f.token.balanceOf(treasury.address);
+  await f.staking.depositRewards(7n);
+  expect((await f.token.balanceOf(treasury.address))-t0).to.equal(7n);expect(await f.staking.queuedRewards()).to.equal(0n);
   await f.staking.connect(b).stake(4n);await time.increase(61);await f.staking.depositRewards(1n);
-  expect(await f.staking.earned(b.address)).to.equal(8n);await claim(f,b);
+  expect(await f.staking.earned(b.address)).to.equal(1n);await claim(f,b);
  });
  // DUST FIX STEP: the old assertion (5 wei stuck forever) is kept below against the frozen BEFORE copy;
  // the fixed contract now pays each account its own carried fractions (A 2 wei, B 3 wei), nothing stuck.
@@ -110,9 +121,9 @@ describe("Reward-accounting correction: funding, claims, transitions and dust",f
   await time.increase(61);
   for(let i=0;i<50;i++){
    const a=f.actors[rnd(4)],op=rnd(5);
-   if(op<=1)await f.staking.depositRewards(BigInt(1+rnd(1000)));
+   if(op<=1){if((await f.staking.totalSupply())!==0n)await f.staking.depositRewards(BigInt(1+rnd(1000)));}
    else if(op===2)await claim(f,a);
-   else if(op===3){await f.staking.connect(a).stake(BigInt(1+rnd(9)));await time.increase(61);}
+   else if(op===3){if(!((await f.staking.totalSupply())===0n&&(await f.staking.queuedRewards())>0n)){await f.staking.connect(a).stake(BigInt(1+rnd(9)));await time.increase(61);}}
    else{const available=await f.staking.availableStake(a.address);if(available>0n)await f.staking.connect(a).requestUnstake(available/3n||1n);}
    await backing(f);
   }

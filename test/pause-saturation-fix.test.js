@@ -158,14 +158,18 @@ describe('PAUSE/SATURATION FIX (LOCAL PROTOTYPE, MOCK VRF, not deployed, not aud
   for(const a of c)expect((await f.market.verifiers(a)).bond).to.equal(S('1000'));
   evidence.push({case:'vote-clock-frozen-committee-formed-in-pause',pauseDays:30,penalties:0,storedCommitDeadline:rd.commitDeadline});
  });
- it('TIMERS (N4): a juror who never reveals is slashed only after the ACTIVE reveal window, never for time spent in the pause',async()=>{
+ it('TIMERS (N4): a juror who commits but never reveals is recorded absent and gets only the SMALL no-reveal penalty (2026-11-29) after the ACTIVE reveal window, never for time spent in the pause',async()=>{
   const f=await loadFixture(fxt),id=await challenge(f,await job(f));await H.draw(f,id);const c=Array.from(await f.market.committeeOf(id)),answers=[true,true,null];await commitAll(f,id,c,answers);
   await f.market.pause();await time.increase(30*86400);await f.market.unpause();
   // the three jurors still had all their commit time: the 3rd commits after the pause, then simply never reveals
   const abi=ethers.AbiCoder.defaultAbiCoder();await f.market.connect(await signer(c[2])).commitVote(id,ethers.keccak256(abi.encode(['bool','bytes32','address','uint256'],[false,ethers.id('x'),c[2],id])));
   await time.increase(P.voteCommitWindow);await revealAll(f,id,c,answers);await expect(f.market.resolveDispute(id)).to.be.revertedWithCustomError(f.market,'TooEarly');
   await time.increase(P.voteRevealWindow);const rc=await(await f.market.resolveDispute(id)).wait();await time.increaseTo((await f.market.effectiveProtectedDeadline(id))+1n);const rc2=await(await f.market.finalizeDispute(id)).wait();
-  const p=penalized(f,rc2);expect(p.length).to.equal(1);expect(p[0].verifier).to.equal(c[2]);expect(penalized(f,rc).length).to.equal(0);
+  // ABSENT-VERIFIER-2026-11-29: a missing reveal is no longer slashed; it is only recorded (VerifierAbsent), and only after the ACTIVE window
+  const absent=r=>r.logs.flatMap(l=>{try{const e=f.market.interface.parseLog(l);return e?.name==='VerifierAbsent'?[e.args.verifier]:[];}catch{return[];}});
+  // NO-REVEAL-PENALTY-2026-11-29: committed without reveal => small penalty (noRevealPenaltyBps of the duty penalty), at settlement only
+  const small=(await f.market.disputes(id)).penalty*BigInt(P.noRevealPenaltyBps)/10000n;expect(small).to.be.gt(0n);
+  expect(penalized(f,rc).length).to.equal(0);expect(penalized(f,rc2).map(e=>[e.verifier,e.amount])).to.deep.equal([[c[2],small]]);expect(absent(rc2)).to.deep.equal([c[2]]);expect(absent(rc).length).to.equal(0);expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000')-small);
  });
  it('TIMERS (N6): VRF never answers during a long pause: candidates stay exit-locked (bond intact, never slashed) and are released after resume + remaining Draw window',async()=>{
   const f=await loadFixture(fxt),id=await challenge(f,await job(f)),[pool]=await f.engine.population(id,0);await time.increase(600);await f.market.pause();const left=(await f.market.effectiveProtectedDeadline(id))-BigInt(await time.latest());

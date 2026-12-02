@@ -147,7 +147,7 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await f.market.connect(f.creator).createJobWithToken(uAddr, U(5000), 3600, "ok-cap");
   });
 
-  it("USDC job accepted: 1000 USDC paid -> 950 USDC provider, 50 USDC treasury, 0 burn/stSUPER, provider SUPER stake unlocked", async function () {
+  it("USDC job accepted: 1000 USDC paid -> 950 USDC provider, 25 USDC treasury + 25 USDC split in the fee module (FEES-2026-11-26), provider SUPER stake unlocked", async function () {
     const f = await loadFixture(governedUsdcFixture);
     const uAddr = await f.usdc.getAddress();
     const mAddr = await f.market.getAddress();
@@ -174,10 +174,11 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
 
     await expect(f.market.finalizeJob(id))
       .to.emit(f.market, "JobFinalized")
-      .withArgs(id, f.provider.address, U(950), U(50), 0n, 0n);
+      .withArgs(id, f.provider.address, U(950), U(50), 0n, U(15)); // FEES-2026-11-26 adapted: stakers' USDC share = 15
 
     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(950));
-    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(50));
+    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
+    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));
     expect(await f.usdc.balanceOf(mAddr)).to.equal(0n);
     expect(await f.usdc.totalSupply()).to.equal(supplyBefore);
     expect(await f.staking.lockedStake(f.provider.address)).to.equal(pLocked0);
@@ -202,7 +203,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await f.market.finalizeJob(id);
 
     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(950));
-    expect(await f.usdc.balanceOf(TL) - tlUsdc0).to.equal(U(50));
+    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
+    expect(await f.usdc.balanceOf(TL) - tlUsdc0).to.equal(U(25));
     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
   });
 
@@ -267,7 +269,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await f.market.finalizeDispute(id);
 
     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(950));
-    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(50));
+    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
+    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));
     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
     expect(await f.staking.lockedStake(f.provider.address)).to.equal(0n);
   });
@@ -359,7 +362,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await time.increase(P.challengePeriod + 1);
     await f.market.finalizeJob(id);
     expect(await f.usdc.balanceOf(f.provider.address) - pUsdc0).to.equal(U(450)); // 90%
-    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(50));  // 10%
+    // FEES-2026-11-26 adapted (decision 3): a USDC fee is now SPLIT (treasury 50 % of the fee; stakers/burn/verifiers in the fee module), no longer 100 % treasury
+    expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));  // 50 % of the 10 % fee
 
     // With 0 verifiers, maxJobBudgetForToken is 0 and creation reverts JobTooLarge
     for (const v of f.vs.slice(0, 3)) await f.market.connect(v).exitVerifier();

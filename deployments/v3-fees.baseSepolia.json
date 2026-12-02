@@ -1,0 +1,569 @@
+{
+  "version": "3.3-fees-2026-11-26",
+  "dryRun": false,
+  "network": "baseSepolia",
+  "chainId": 84532,
+  "deployedAt": "2026-11-26T01:02:55.262Z",
+  "deployer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+  "usdcToken": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "contracts": {
+    "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "stakingV3": "0x81184cF6728Dc30a49806bb0910cd3570B739842",
+    "feeDistributor": "0x769d47C5428DDC50B3B06FD51715A8080D204168",
+    "governanceTimelock": "0x0b853CA97C741688e589344a95156711075c633E",
+    "marketplaceV3": "0x5008803935b71E78F1b1dE154F4D5c85009995Ff",
+    "drawEngine": "0xc22A55903D7BC458714e0c2ebD79ba291A45A267",
+    "missionTerms": "0xB35866bc98FCBE342dC47b6382950E90B1EB2211"
+  },
+  "txs": {
+    "vrf_createSubscription": "0xa05feb5a3a82ad3f31fc712b26562510323ff345e748e7d9b8a15a58296a1c56",
+    "vrf_fundSubscriptionWithNative": "0xa7e7693a070b8a21207a70c690220d5bbf702ab6eb31d5cc7f4ea51ecaffcd13",
+    "deploy_stakingV3": "0x124915f5d4f28bf6f26300755af385034da45dc40e185ff7743551104c537bb5",
+    "deploy_feeDistributor": "0xa12f652fc34e36003ccc29f7e475a0ed716fb98e8f23715898d7c0ae3dc1d39b",
+    "deploy_governanceTimelock": "0xe8486dfa2222ae8cd43864efa0b55657321c082da2c8a8a8dfa524357ae111e4",
+    "deploy_marketplaceV3": "0x87167417ffd1309ad7fc3ee34f819ada84535b5e5306c05241e9d0582aa38b0c",
+    "vrf_addConsumer_engine": "0x275352d0757c63885be6974736bad13885e1d57e4e01b274152a5846a9b0053f",
+    "staking_grant_OPERATOR_market": "0xe0deebb8864f45d01aba50e63da405c41498c988c1b95ac05b389816d4e49684",
+    "staking_grant_ADMIN_timelock": "0xba3b5136f0f088b5eaff652243f43df457a1d98ba752176b9c160d9adf45ea4b",
+    "staking_renounce_ADMIN_deployer": "0xcf48ab4161b8fcb9397686f5254b9bc5070873587f6ba95157e9ce012eba8d9d",
+    "vrf_requestSubscriptionOwnerTransfer_safe": "0x9f3e6f69e8a99dd9b717ba0b87c5d20ae1198fa282c08fc6486bede751b4f6cb"
+  },
+  "blocks": {
+    "vrf_createSubscription": 63665536,
+    "vrf_fundSubscriptionWithNative": 63665542,
+    "deploy_stakingV3": 63665543,
+    "deploy_feeDistributor": 63665545,
+    "deploy_governanceTimelock": 63665551,
+    "deploy_marketplaceV3": 63665553,
+    "vrf_addConsumer_engine": 63665559,
+    "staking_grant_OPERATOR_market": 63665560,
+    "staking_grant_ADMIN_timelock": 63665561,
+    "staking_renounce_ADMIN_deployer": 63665563,
+    "vrf_requestSubscriptionOwnerTransfer_safe": 63665564
+  },
+  "constructorArgs": {
+    "stakingV3": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      60
+    ],
+    "feeDistributor": [
+      "0x5008803935b71E78F1b1dE154F4D5c85009995Ff",
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0x81184cF6728Dc30a49806bb0910cd3570B739842"
+    ],
+    "governanceTimelock": [
+      "172800",
+      [
+        "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+      ],
+      [
+        "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+      ],
+      "0x0000000000000000000000000000000000000000",
+      "0x5008803935b71E78F1b1dE154F4D5c85009995Ff"
+    ],
+    "marketplaceV3": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0x81184cF6728Dc30a49806bb0910cd3570B739842",
+      "0x0b853CA97C741688e589344a95156711075c633E",
+      "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "0x0b853CA97C741688e589344a95156711075c633E",
+      {
+        "feeBps": 1000,
+        "burnShareBps": 500,
+        "treasuryShareBps": 5000,
+        "challengePeriod": 180,
+        "voteCommitWindow": 150,
+        "voteRevealWindow": 150,
+        "appealWindow": 120,
+        "arbitrationWindow": 3600,
+        "committeeSize": 3,
+        "appealCommitteeSize": 5,
+        "providerStakeBps": 2000,
+        "slashVerifierBps": 1000,
+        "slashChallengerBps": 1000,
+        "bondBps": 1000,
+        "penaltyBps": 500,
+        "voteFeeBps": 300,
+        "appealBondMultBps": 20000,
+        "maxJobStakeBps": 5000,
+        "minVerifierStake": "1000000000000000000000",
+        "minBond": "25000000000000000000",
+        "maxBond": "100000000000000000000000",
+        "minPenalty": "100000000000000000000",
+        "maxPenalty": "1000000000000000000000",
+        "minVoteFee": "10000000000000000000",
+        "maxVoteFee": "5000000000000000000000",
+        "verifierShareBps": 2500
+      },
+      {
+        "coordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+        "subscriptionId": "3790719523823304257939090255427224475723300577660448320862863492428949830909",
+        "keyHash": "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
+        "confirmations": 3,
+        "callbackGasLimit": 2500000,
+        "nativePayment": true
+      },
+      "0x769d47C5428DDC50B3B06FD51715A8080D204168"
+    ]
+  },
+  "vrf": {
+    "coordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+    "keyHash": "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
+    "confirmations": 3,
+    "callbackGasLimit": 2500000,
+    "nativePayment": true,
+    "subscriptionId": "3790719523823304257939090255427224475723300577660448320862863492428949830909",
+    "subscriptionState": {
+      "nativeBalance": "0.003",
+      "owner": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "consumers": [
+        "0xc22A55903D7BC458714e0c2ebD79ba291A45A267"
+      ],
+      "pendingOwner": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+    }
+  },
+  "params": {
+    "feeBps": "1000",
+    "burnShareBps": "500",
+    "treasuryShareBps": "5000",
+    "challengePeriod": "180",
+    "voteCommitWindow": "150",
+    "voteRevealWindow": "150",
+    "appealWindow": "120",
+    "arbitrationWindow": "3600",
+    "committeeSize": "3",
+    "appealCommitteeSize": "5",
+    "providerStakeBps": "2000",
+    "slashVerifierBps": "1000",
+    "slashChallengerBps": "1000",
+    "bondBps": "1000",
+    "penaltyBps": "500",
+    "voteFeeBps": "300",
+    "appealBondMultBps": "20000",
+    "maxJobStakeBps": "5000",
+    "minVerifierStake": "1000000000000000000000",
+    "minBond": "25000000000000000000",
+    "maxBond": "100000000000000000000000",
+    "minPenalty": "100000000000000000000",
+    "maxPenalty": "1000000000000000000000",
+    "minVoteFee": "10000000000000000000",
+    "maxVoteFee": "5000000000000000000000",
+    "verifierShareBps": "2500"
+  },
+  "deployerEthBefore": "0.25601608958231471",
+  "readBack": {
+    "feeBps": "1000",
+    "treasuryShareBps": "5000",
+    "verifierShareBps": "2500",
+    "burnShareBps": "500",
+    "providerStakeBps": "2000",
+    "fd_market": "0x5008803935b71E78F1b1dE154F4D5c85009995Ff",
+    "fd_superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+    "fd_staking": "0x81184cF6728Dc30a49806bb0910cd3570B739842",
+    "fd_epochLength": "604800",
+    "fd_claimWindow": "12",
+    "fd_inactivityEpochs": "4",
+    "fd_router": "0x0000000000000000000000000000000000000000",
+    "fd_keeper": "0x0000000000000000000000000000000000000000",
+    "market_treasury": "0x0b853CA97C741688e589344a95156711075c633E",
+    "market_fallbackTreasury": "0x0b853CA97C741688e589344a95156711075c633E",
+    "market_feeDistributor": "0x769d47C5428DDC50B3B06FD51715A8080D204168",
+    "timelock_minDelay": "172800",
+    "timelock_safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+  },
+  "roles": [
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": true
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": true
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0x0b853CA97C741688e589344a95156711075c633E",
+      "label": "timelock",
+      "has": true
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0x0b853CA97C741688e589344a95156711075c633E",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0x0b853CA97C741688e589344a95156711075c633E",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0x0b853CA97C741688e589344a95156711075c633E",
+      "label": "timelock",
+      "has": true
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0x0b853CA97C741688e589344a95156711075c633E",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0x0b853CA97C741688e589344a95156711075c633E",
+      "label": "timelock",
+      "has": true
+    }
+  ],
+  "deployerEthAfter": "0.252916841939438329",
+  "smoke": {
+    "txs": {
+      "fund_eth_provider": {
+        "hash": "0x2cebe823f0bfc41498cea729970c153bdcc6898dd9239fa7923f4b95f2626008",
+        "block": 63665569
+      },
+      "fund_eth_challenger": {
+        "hash": "0x7f9f5ac7aee27d3fa823219bfcc5e259771186a53b6ffe03cd4232551c10e144",
+        "block": 63665571
+      },
+      "fund_eth_v1": {
+        "hash": "0xe22fd87adc486140009e88550f5ab663e2e6abe0ec2b2f585c5f4f43c27993b6",
+        "block": 63665577
+      },
+      "fund_eth_v2": {
+        "hash": "0xfe0901db8b0c111eda4964b2c7f9d3e8c22c3aa4fe24b38898f5a97080e53f4a",
+        "block": 63665583
+      },
+      "fund_eth_v3": {
+        "hash": "0x41cd205fb69652a944f5298525f14396a60ab92d13a5632243c8855b4a802ac3",
+        "block": 63665584
+      },
+      "fund_super_provider": {
+        "hash": "0xe950e25babc76904740ad98dfd25d3f73e535a93875acf9deebf129358d35485",
+        "block": 63665586
+      },
+      "fund_super_challenger": {
+        "hash": "0x880a6b4abda98451622bd8afa64ad2bc9fe7d24562addf1996237a4f8dc65ab2",
+        "block": 63665593
+      },
+      "fund_super_v1": {
+        "hash": "0x3da69c888fff87cdc81265513de761a88c374d8725792db100ae6cc67090c453",
+        "block": 63665599
+      },
+      "fund_super_v2": {
+        "hash": "0x963220de5f1a375db9c52ba6f507d9206688fd3af76a93dcc7a998565b7f4a34",
+        "block": 63665601
+      },
+      "fund_super_v3": {
+        "hash": "0x3b1c6df76ffbad2f4376b0244fdb68372855e45181c5d2a93f884b6e9c76328f",
+        "block": 63665603
+      },
+      "approve_staking_v1": {
+        "hash": "0xc5285d1771f119a200382fbe309323c82a851b888ebb3d93d36522d4b67ee2a8",
+        "block": 63665609
+      },
+      "stake_v1": {
+        "hash": "0xc13bc334321c841e34968758c7e9927cffd56e20dcd38bbca016dcc7307de9a5",
+        "block": 63665613
+      },
+      "registerVerifier_v1": {
+        "hash": "0xbc4599d120062ad0a9be00463da58e1e93d7ce1b256eb58eb270d5a4d35da67e",
+        "block": 63665616
+      },
+      "checkIn_v1": {
+        "hash": "0x820a6c7117dc0a264a824fe6459fbe4b049f69b6f9c952383c9faa3ff0b2f57d",
+        "block": 63665621
+      },
+      "approve_staking_v2": {
+        "hash": "0xa45f567947bfbb88065150028a2606e3dd2ea644183fb84ac716571e6539ec28",
+        "block": 63665624
+      },
+      "stake_v2": {
+        "hash": "0x751af24d700e1bd215cb895aa67dc8f700da1f6170be45003a167080874b507e",
+        "block": 63665628
+      },
+      "registerVerifier_v2": {
+        "hash": "0x7d296f1cc23c8772be6269e7cc2335a908ac9732a1e6342cf5b2a4096828dc40",
+        "block": 63665633
+      },
+      "checkIn_v2": {
+        "hash": "0xb0e376c77b5755a9337b60e1940349283bc078511285d86e530c1ec19ec6c2fc",
+        "block": 63665636
+      },
+      "approve_staking_v3": {
+        "hash": "0x9ded71d1b513a9312c2661af130c7d7938fffe1ae35a636f0210dfc080e619ac",
+        "block": 63665639
+      },
+      "stake_v3": {
+        "hash": "0x3a9733a7744c1747be44e349f0e7484f456c4618a33b2a71559017ed4e409d53",
+        "block": 63665643
+      },
+      "registerVerifier_v3": {
+        "hash": "0x6ffb4130c0458040bba2fdbbcd9423370e0437232399e0699f9ed65ce710db4f",
+        "block": 63665646
+      },
+      "checkIn_v3": {
+        "hash": "0x645b673c2c6f2fdabbb547c9f802ddcb1bc0cbcd568a5d31cf5a3a156877f197",
+        "block": 63665650
+      },
+      "approve_staking_provider": {
+        "hash": "0x945a48c5cebaca39145d9c4092f2c12e95dd08e00dfec0b6ec67baab6545a756",
+        "block": 63665653
+      },
+      "stake_provider": {
+        "hash": "0xa206eddc977c49b522f5c3c1513bd7d1811d29a6580d49c4a3566cba9d216d0f",
+        "block": 63665657
+      },
+      "approve_market_A": {
+        "hash": "0xa4b724199372df27a463a1e6f42ac84d8cdeed6fe16e44b15e0d0f266887fe7b",
+        "block": 63665660
+      },
+      "A_createJob": {
+        "hash": "0x4427f9d45702d4568160419c75d17b0ba4baa817c07a9056b75f9f43094d194c",
+        "block": 63665666
+      },
+      "A_assignJob": {
+        "hash": "0x6aef841f00b4e9a69dc01c40ee57697718192047a39752a94e96dece655e7f02",
+        "block": 63665667
+      },
+      "A_submitResult": {
+        "hash": "0x4b50ad6707e3da5e87b68f04a0fd6aeea89f7314336370c92559517d4ae8f373",
+        "block": 63665671
+      },
+      "A_finalizeJob": {
+        "hash": "0x7857443c23aef8f3017dfb1a07abac4273bf755db2b45b58ec33118d46aba17d",
+        "block": 63666601
+      },
+      "approve_market_B": {
+        "hash": "0x3f912d0f6c2399ce9eff760085b4d29b078f94dcfd18289157702d7850849a4e",
+        "block": 63666608
+      },
+      "B_createJob": {
+        "hash": "0x62a6fddd00295111a6e804a0cf9c2631cdfd8423e6a124218ff1446d2b5ca54e",
+        "block": 63666609
+      },
+      "B_assignJob": {
+        "hash": "0xf9389490018b922ca0d431674c92724e355a050b85a8d2861e71944480744e67",
+        "block": 63666611
+      },
+      "B_submitResult": {
+        "hash": "0xc813e79b57b926cfbcde678ee694884b124cf456ec69a4ea84ddf6928ff8caee",
+        "block": 63666614
+      },
+      "B_approve_bond": {
+        "hash": "0x69332946accbed94f4136140a3ee9bb503bd040d6da1de833cf2c888f6b1d861",
+        "block": 63666618
+      },
+      "B_challengeJob": {
+        "hash": "0x7e73bcf808c842b9998bd4458b09eeb966256a60d64df05084602258d2a0a732",
+        "block": 63666621
+      },
+      "vrf_topUp_native": {
+        "hash": "0x4b891e32bb9c4f85f6bbd8b2ac7b05150d747cab710cda6a04e2d39638c759f3",
+        "block": 63669479
+      },
+      "B_drawCommittee": {
+        "hash": "0xd5c015d385bd6751b03c4b3432a3dc289d496375d7e6124d83b09dd4e483e3d7",
+        "block": 63669531
+      },
+      "B_commit_0x8F54fF": {
+        "hash": "0xc68c4490f2364a183f5fe31d4a10851fcaa24fe35444da8bc660bb4ca9a78399",
+        "block": 63669533
+      },
+      "B_commit_0xA83441": {
+        "hash": "0x49a5433e5e4b3d4ac4b9a0ff88c8bc3290e56c348413e4b66fbae3a32a257625",
+        "block": 63669536
+      },
+      "B_commit_0x3E212B": {
+        "hash": "0x981efc64249252b6475e8f107a0a3f50a13d39ee02065677f0eca90d68f83103",
+        "block": 63669539
+      },
+      "B_reveal_0x8F54fF": {
+        "hash": "0xb6840ba970ebec179da72521920638df62c768c1979d7d41f3bbe736e711fa92",
+        "block": 63670305
+      },
+      "B_reveal_0xA83441": {
+        "hash": "0x23d9ff543f566403ab1ba8add03105945dfd27e1f528e27a68955119242f15af",
+        "block": 63670308
+      },
+      "B_reveal_0x3E212B": {
+        "hash": "0x2c59f21dbb06a5352ff99d690470634c3fa4956cf874edc14e6584e43717778a",
+        "block": 63670310
+      },
+      "B_resolveDispute": {
+        "hash": "0xaf194fc66f46484494a77f6a91f65134248c7b902be2c2c367e7ec52d98f216c",
+        "block": 63670311
+      },
+      "B_finalizeDispute": {
+        "hash": "0x002447f12cd89b8b1b72de8cc9c2c8c2b139d3e20fd4d15d8b56a222acdc779f",
+        "block": 63670957
+      }
+    },
+    "checks": [
+      {
+        "label": "A: frais 10 SUPER = 5 entreprise + 2,5 verificateurs + 2 stakers + 0,5 brules",
+        "ok": true,
+        "detail": "10.0 / 5.0 / 2.5 / 2.0 / 0.5"
+      },
+      {
+        "label": "A: prestataire recoit 90 SUPER",
+        "ok": true
+      },
+      {
+        "label": "A: tresorerie (Timelock) recoit 5 SUPER",
+        "ok": true
+      },
+      {
+        "label": "A: offre totale SUPER -0,5",
+        "ok": true
+      },
+      {
+        "label": "A: staking recoit 2 SUPER",
+        "ok": true
+      },
+      {
+        "label": "A: module = dettes (2,5 SUPER reserve verificateurs)",
+        "ok": true
+      },
+      {
+        "label": "B: requete VRF en attente",
+        "ok": true,
+        "detail": "requestId 27410906800426732604643141131087417870364084695111697609904159833629217190573"
+      },
+      {
+        "label": "B: tirage VRF reel recu",
+        "ok": true,
+        "detail": "state 2"
+      },
+      {
+        "label": "B: jury de 3 parmi les verificateurs de test",
+        "ok": true
+      },
+      {
+        "label": "B: prestataire gagnant, frais 10 SUPER = 5 / 2,5 / 2 / 0,5",
+        "ok": true
+      },
+      {
+        "label": "B: tresorerie +5 SUPER",
+        "ok": true
+      },
+      {
+        "label": "B: offre SUPER baisse d'au moins 0,5 (part brulee des frais)",
+        "ok": true,
+        "detail": "0.5"
+      },
+      {
+        "label": "B: module = dettes",
+        "ok": true,
+        "detail": "5.0"
+      }
+    ],
+    "wallets": {
+      "provider": "0x8138c33a50337f05FdB13BCDA07037B1dcFaB60f",
+      "challenger": "0x0a2FeA7cD230E9D8f6D66Ac95380929f5fF8c20f",
+      "v1": "0xA8344155371d7761cA8a3dbA3155a603d759EEBf",
+      "v2": "0x3E212B7A50c3e23B1a28A4842B8Acf9A297D02AB",
+      "v3": "0x8F54fF4792Bd4A7AC3D98276A925bd156D2770CC"
+    },
+    "jobA": "1",
+    "jobB": "2",
+    "bondB": "30.0",
+    "vrfWaitAfterTopUpSeconds": 10,
+    "committeeB": [
+      "0x8F54fF4792Bd4A7AC3D98276A925bd156D2770CC",
+      "0xA8344155371d7761cA8a3dbA3155a603d759EEBf",
+      "0x3E212B7A50c3e23B1a28A4842B8Acf9A297D02AB"
+    ],
+    "jobBStatus": "5",
+    "deployerEthAfterSmoke": "0.148902890210382151",
+    "finishedAt": "2026-11-26T01:21:00.836Z"
+  }
+}

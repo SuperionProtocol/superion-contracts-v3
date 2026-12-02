@@ -54,12 +54,16 @@ describe('Requeue of rewards discarded during the eligibility delay (approved ru
   const f=await setup();await time.increase(61);expect(await claim(f,f.a)).to.equal(S('4.5'));expect(await claim(f,f.b)).to.equal(S('10.5'));expect(await f.staking.queuedRewards()).to.equal(0n);expect(await f.staking.cooldownForfeitedScaled()).to.equal(0n);
  });
 
- it('requeued amount waits in the queue when nobody stakes (zero supply), then goes to the next stakers once only',async()=>{
+ it('C1: requeued amount at zero supply cannot be captured by the next staker; it is forwarded once a recipient is set',async()=>{
   const f=await deploy();await f.staking.connect(f.a).stake(S('10'));await f.staking.depositRewards(S('5'));
   await f.staking.connect(f.a).requestUnstake(S('10'));expect(await f.staking.queuedRewards()).to.equal(S('5'));expect(await f.staking.totalSupply()).to.equal(0n);
-  await f.staking.depositRewards(S('1'));expect(await f.staking.queuedRewards()).to.equal(S('6'));
+  await expect(f.staking.depositRewards(S('1'))).to.be.revertedWithCustomError(f.staking,'QueueRecipientNotSet');
+  await expect(f.staking.connect(f.c).stake(S('10'))).to.be.revertedWithCustomError(f.staking,'QueueRecipientNotSet');
+  const t0=await f.token.balanceOf(f.admin.address);
+  await f.staking.setQueueRecipient(f.admin.address);
+  expect((await f.token.balanceOf(f.admin.address))-t0).to.equal(S('5'));expect(await f.staking.queuedRewards()).to.equal(0n);
   await f.staking.connect(f.c).stake(S('10'));await time.increase(61);await f.staking.depositRewards(S('1'));
-  expect(await claim(f,f.c)).to.equal(S('7'));expect(await f.staking.queuedRewards()).to.equal(0n);expect(await f.staking.totalRewardsOwed()).to.equal(0n);await backing(f);
+  expect(await claim(f,f.c)).to.equal(S('1'));expect(await f.staking.queuedRewards()).to.equal(0n);expect(await f.staking.totalRewardsOwed()).to.equal(0n);await backing(f);
  });
 
  it('case C (ceiling surplus) also returns to the queue once it sums to 1 wei; case B (fractions held by accounts) stays with the accounts',async()=>{
@@ -84,9 +88,9 @@ describe('Requeue of rewards discarded during the eligibility delay (approved ru
   for(const x of f.actors)await f.staking.connect(x).stake(BigInt(1+rnd(500))*P+BigInt(rnd(1e9)));await time.increase(61);
   for(let i=0;i<70;i++){
    const x=f.actors[rnd(3)],op=rnd(7);
-   if(op<=1){const amt=BigInt(1+rnd(30))*P+BigInt(rnd(1e9));await f.staking.depositRewards(amt);dep+=amt;}
+   if(op<=1){if((await f.staking.totalSupply())!==0n){const amt=BigInt(1+rnd(30))*P+BigInt(rnd(1e9));await f.staking.depositRewards(amt);dep+=amt;}}
    else if(op===2)paid+=await claim(f,x);
-   else if(op===3){await f.staking.connect(x).stake(BigInt(1+rnd(50))*P);}
+   else if(op===3){if(!((await f.staking.totalSupply())===0n&&(await f.staking.queuedRewards())>0n)){await f.staking.connect(x).stake(BigInt(1+rnd(50))*P);}}
    else if(op===4){const av=await f.staking.availableStake(x.address);if(av>0n)await f.staking.connect(x).requestUnstake(av/4n||1n);}
    else if(op===5){const av=await f.staking.availableStake(x.address);if(av>2n){await f.staking.lock(x.address,av/10n);await f.staking.slash(x.address,av/20n||1n);}}
    else await time.increase(61);

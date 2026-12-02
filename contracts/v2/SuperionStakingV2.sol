@@ -20,6 +20,13 @@ import "./ISuperToken.sol";
  *         V2.3 (LOCAL PROTOTYPE, décision approuvée) : la part écartée d'un compte qui agit pendant son délai
  *         d'éligibilité, et la sur-réserve d'arrondi (plafond), rejoignent la file d'attente existante
  *         (queuedRewards) et sont distribuées au prochain dépôt. Elles ne sont jamais rendues au compte qui a agi.
+ *         V2.4 (LOCAL PROTOTYPE 2026-11-29, non déployé) : quand personne n'est staké, la file d'attente n'est plus
+ *         gardée pour le premier venu (un staker de 1 wei pouvait tout capter). Si queueRecipient est défini
+ *         (trésorerie / Timelock, réglé par l'admin), la file est envoyée là-bas au lieu d'attendre.
+ *         V2.5 (LOCAL 2026-12-01, audit Cursor C1) : il est désormais impossible de laisser des récompenses
+ *         s'accumuler dans queuedRewards quand totalSupply() == 0 et queueRecipient == address(0) :
+ *         depositRewards revert QueueRecipientNotSet, et un leftover déjà en file bloque le premier stake
+ *         jusqu'à ce que l'admin appelle setQueueRecipient (qui flush la file).
  */
 contract SuperionStakingV2 is ERC20, ERC20Votes, AccessControl, ReentrancyGuard {
     using SafeERC20 for ISuperToken;
@@ -58,6 +65,11 @@ contract SuperionStakingV2 is ERC20, ERC20Votes, AccessControl, ReentrancyGuard 
     uint256 public requeueRemainderScaled;
 
     event RewardsRequeued(uint256 amount);
+    event QueueRecipientSet(address indexed recipient);
+    event QueuedRewardsForwarded(address indexed recipient, uint256 amount);
+
+    /// @notice V2.4/V2.5: receives rewards that arrive (or remain queued) while nobody is staked. Must be set before a zero-supply deposit or a first stake over a leftover queue.
+    address public queueRecipient;
 
     event Staked(address indexed user, uint256 amount);
     event UnstakeRequested(address indexed user, uint256 amount, uint256 availableAt);
@@ -76,6 +88,9 @@ contract SuperionStakingV2 is ERC20, ERC20Votes, AccessControl, ReentrancyGuard 
     error UnbondingNotFinished();
     error RewardsNotEligible();
     error InvalidDelay();
+    error StakersPresent();
+    error NoQueueRecipient();
+    error QueueRecipientNotSet();
 
     constructor(address _superToken, address admin, uint256 _rewardEligibilityDelay)
         ERC20("Staked Superion", "stSUPER")
@@ -103,6 +118,12 @@ contract SuperionStakingV2 is ERC20, ERC20Votes, AccessControl, ReentrancyGuard 
         // Accrète d'abord les rewards déjà éligibles (re-stake), puis impose le délai anti-snipe.
         _updateReward(msg.sender);
         rewardEligibleAt[msg.sender] = block.timestamp + rewardEligibilityDelay;
+        // V2.4/V2.5: a queue left over while nobody was staked (e.g. dust requeued as the last staker left) must not
+        // go to this first staker. If no recipient is set, revert rather than leave a capturable leftover.
+        if (totalSupply() == 0) {
+            if (queuedRewards > 0 && queueRecipient == address(0)) revert QueueRecipientNotSet();
+            _forwardQueue();
+        }
         _mint(msg.sender, amount);
         emit Staked(msg.sender, amount);
     }
@@ -159,7 +180,10 @@ contract SuperionStakingV2 is ERC20, ERC20Votes, AccessControl, ReentrancyGuard 
     function _distribute(uint256 pool) internal returns (uint256 distributed) {
         uint256 supply = totalSupply();
         if (supply == 0) {
+            // V2.5 (C1): never park a zero-supply queue when no recipient is set (1-wei capture).
+            if (queueRecipient == address(0)) revert QueueRecipientNotSet();
             queuedRewards = pool;
+            _forwardQueue();
             return 0;
         }
         uint256 increment = (pool * PRECISION) / supply;
@@ -187,6 +211,29 @@ contract SuperionStakingV2 is ERC20, ERC20Votes, AccessControl, ReentrancyGuard 
             queuedRewards += whole;
             emit RewardsRequeued(whole);
         }
+    }
+
+    /// @notice V2.4: admin (Timelock) sets where zero-supply rewards go. Flushes an existing zero-supply queue.
+    function setQueueRecipient(address recipient) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
+        queueRecipient = recipient;
+        emit QueueRecipientSet(recipient);
+        if (totalSupply() == 0) _forwardQueue();
+    }
+
+    /// @notice V2.4: permissionless. While nobody is staked, sends the whole queue to queueRecipient.
+    function flushQueuedRewards() external nonReentrant {
+        if (totalSupply() != 0) revert StakersPresent();
+        if (queueRecipient == address(0)) revert NoQueueRecipient();
+        _forwardQueue();
+    }
+
+    function _forwardQueue() internal {
+        address r = queueRecipient;
+        uint256 q = queuedRewards;
+        if (r == address(0) || q == 0) return;
+        queuedRewards = 0;
+        superToken.safeTransfer(r, q);
+        emit QueuedRewardsForwarded(r, q);
     }
 
     function claimRewards() external nonReentrant returns (uint256 reward) {

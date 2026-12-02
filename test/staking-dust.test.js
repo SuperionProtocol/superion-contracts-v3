@@ -85,10 +85,17 @@ describe('Staking reward dust: BEFORE (frozen copy) vs FIXED (per-account remain
    expect(ga).to.equal(0n);expect(gb).to.equal(S('10.5'));
    // everyone leaves, a newcomer arrives: the 4.5 SUPER can be claimed by nobody
    for(const x of[a,b]){const av=await f.staking.availableStake(x.address);if(av>0n)await f.staking.connect(x).requestUnstake(av);}
+   if(name==='SuperionStakingV2'){
+    expect(await f.staking.totalRewardsOwed()).to.equal(0n);expect(await f.staking.queuedRewards()).to.equal(S('4.5'));
+    expect(await f.staking.cooldownForfeitedScaled()).to.equal(S('4.5')*P);
+    await expect(f.staking.connect(c).stake(S('10'))).to.be.revertedWithCustomError(f.staking,'QueueRecipientNotSet');
+    const t0=await f.token.balanceOf(f.admin.address);await f.staking.setQueueRecipient(f.admin.address);
+    expect((await f.token.balanceOf(f.admin.address))-t0).to.equal(S('4.5'));expect(await f.staking.queuedRewards()).to.equal(0n);
+   }
    await f.staking.connect(c).stake(S('10'));await time.increase(61);expect(await f.staking.earned(c.address)).to.equal(0n);
-   // REQUEUE STEP: BEFORE keeps 4.5 SUPER stuck in the reserve; FIXED moves it to the existing queue (next deposit).
+   // REQUEUE STEP: BEFORE keeps 4.5 SUPER stuck in the reserve; FIXED (V2.5) forwards the leftover once a recipient is set.
    if(name==='SuperionStakingV2Before'){expect(await f.staking.totalRewardsOwed()).to.equal(S('4.5'));expect(await f.staking.queuedRewards()).to.equal(0n);}
-   else{expect(await f.staking.totalRewardsOwed()).to.equal(0n);expect(await f.staking.queuedRewards()).to.equal(S('4.5'));expect(await f.staking.cooldownForfeitedScaled()).to.equal(S('4.5')*P);}
+   else{expect(await f.staking.totalRewardsOwed()).to.equal(0n);expect(await f.staking.queuedRewards()).to.equal(0n);}
    await backing(f);
    out[name]={claimedByA:ga,claimedByB:gb,stuckInReserve:fmt(await f.staking.totalRewardsOwed()),queuedForNextDeposit:fmt(await f.staking.queuedRewards())};
   }
@@ -114,9 +121,9 @@ describe('Staking reward dust: BEFORE (frozen copy) vs FIXED (per-account remain
    for(let i=0;i<4;i++)await f.staking.connect(f.actors[i]).stake(BigInt(1+rnd(1000))*P+BigInt(rnd(1e9)));await time.increase(61);
    for(let i=0;i<60;i++){
     const a=f.actors[rnd(4)],op=rnd(6);
-    if(op<=1){const amt=BigInt(1+rnd(20))*P+BigInt(rnd(1e9));await f.staking.depositRewards(amt);dep+=amt;}
+    if(op<=1){if((await f.staking.totalSupply())!==0n){const amt=BigInt(1+rnd(20))*P+BigInt(rnd(1e9));await f.staking.depositRewards(amt);dep+=amt;}}
     else if(op===2)paid+=await claimIf(f,a);
-    else if(op===3){await f.staking.connect(a).stake(BigInt(1+rnd(5))*P+BigInt(rnd(1000)));if(rnd(2))await time.increase(61);}
+    else if(op===3){if((await f.staking.totalSupply())!==0n){await f.staking.connect(a).stake(BigInt(1+rnd(5))*P+BigInt(rnd(1000)));if(rnd(2))await time.increase(61);}}
     else if(op===4){const av=await f.staking.availableStake(a.address);if(av>0n)await f.staking.connect(a).requestUnstake(av/3n||1n);}
     else await time.increase(61);
     await backing(f);

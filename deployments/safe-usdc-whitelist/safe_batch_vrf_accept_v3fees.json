@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1795691685864,
+  "meta": {
+    "name": "Superion V3-fees Base Sepolia : accepter la propriete de l'abonnement VRF",
+    "description": "Safe de TEST uniquement : 0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6 sur Base Sepolia (chainId 84532). NE PAS utiliser le Safe principal. Appel DIRECT au coordinateur Chainlink VRF 2.5 (pas via le Timelock). Une seule transaction (CALL). Import a part, jamais dans le meme lot MultiSend que le schedule (la garde du Safe bloque le DELEGATECALL).",
+    "txBuilderVersion": "1.16.5",
+    "createdFromSafeAddress": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+  },
+  "transactions": [
+    {
+      "to": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+      "value": "0",
+      "data": "0xb2a7cac5086178a1bba37573e98b86051c82c8bc4241b61a045a19ab0361695010833cfd",
+      "contractMethod": {
+        "name": "acceptSubscriptionOwnerTransfer",
+        "payable": false,
+        "inputs": [
+          {
+            "internalType": "uint256",
+            "name": "subId",
+            "type": "uint256"
+          }
+        ]
+      },
+      "contractInputsValues": {
+        "subId": "3790719523823304257939090255427224475723300577660448320862863492428949830909"
+      }
+    }
+  ]
+}

@@ -19,6 +19,43 @@ The previous snapshot of this repository (3 November 2026, earlier V3 design wit
 unchanged under the tag [`audit-v3-snapshot-1`](https://github.com/SuperionProtocol/superion-contracts-v3/tree/audit-v3-snapshot-1).
 See [`CHANGELOG.md`](CHANGELOG.md) for what changed since then.
 
+## Current Base Sepolia deployment — hardened V3 (2 December 2026)
+
+> **NOT AUDITED. Base Sepolia TESTNET only (chain id 84532). No V3 contract is deployed on Base mainnet.**
+
+Source: this repository at the commit that adds this section; the Solidity sources and tests are identical to the
+internal review commit `58f65c2` (security review fixes C1, H3, H6, M1 `renounceRole`, M7, H2 on top of the
+1 December freeze: bounded pause, arbiter safety exit, pull payouts, fee split 10 % = 5 / 2.5 / 2 / 0.5).
+Test suite at that commit: **449 passing, 0 failing** (`npx hardhat test`).
+
+| Contract | Source | Address | Block |
+|---|---|---|---|
+| SuperionJobMarketplaceV3 | `contracts/v3/SuperionJobMarketplaceV3.sol` | [`0x4d7ABFEBAB7bf637051C4D16BD69fDD067bdae3D`](https://sepolia.basescan.org/address/0x4d7ABFEBAB7bf637051C4D16BD69fDD067bdae3D#code) | 66539964 |
+| SuperionMarketV3Seats (delegatecall module) | `contracts/v3/SuperionMarketV3Seats.sol` | [`0xb4c392BA5C52bdDe9CDDdED3DBfC09abFbC69BB2`](https://sepolia.basescan.org/address/0xb4c392BA5C52bdDe9CDDdED3DBfC09abFbC69BB2#code) | 66539949 |
+| SuperionStakingV2 (V3 stack instance) | `contracts/v2/SuperionStakingV2.sol` | [`0x3a77Ff86089923848022B8805a080eC76009B764`](https://sepolia.basescan.org/address/0x3a77Ff86089923848022B8805a080eC76009B764#code) | 66539947 |
+| SuperionFeeDistributor | `contracts/fees/SuperionFeeDistributor.sol` | [`0x339bD61BF27fe66873f593bF7e06e932B9d57E2c`](https://sepolia.basescan.org/address/0x339bD61BF27fe66873f593bF7e06e932B9d57E2c#code) | 66539955 |
+| SuperionGovernanceTimelock (48 h) | `contracts/governance/SuperionGovernanceTimelock.sol` | [`0x063Ad9C79F1027153047de564B646f9eB3048d54`](https://sepolia.basescan.org/address/0x063Ad9C79F1027153047de564B646f9eB3048d54#code) | 66539957 |
+| FrozenVrfDraw (created by the market) | `contracts/vrf/FrozenVrfDraw.sol` | [`0x77654eAfe1e49457B67358a58eebc3493EEd5Df8`](https://sepolia.basescan.org/address/0x77654eAfe1e49457B67358a58eebc3493EEd5Df8#code) | 66539964 |
+| MissionTerms (created by the market) | `contracts/terms/MissionTerms.sol` | [`0x51E689761da3da235748a6228c03500eb42104F8`](https://sepolia.basescan.org/address/0x51E689761da3da235748a6228c03500eb42104F8#code) | 66539964 |
+
+Deployed on 2026-12-02 by `0xE60322A5543C2bAD26115053B586d9679F4A939f`; all seven contracts are verified on Basescan.
+SUPER (testnet) `0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4`, Circle test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Chainlink VRF v2.5 coordinator `0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE`.
+
+On-chain state checked read-only after deployment ([`deployments/v3-hardened-58f65c2-2026-12-02.onchain-check.json`](deployments/v3-hardened-58f65c2-2026-12-02.onchain-check.json)):
+- market admin and treasury = the timelock; market `PAUSER_ROLE` / `ARBITER_ROLE` = testnet Safe `0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6`;
+- staking admin = timelock, staking operator = market, staking `queueRecipient` = timelock (required since C1);
+- timelock `officialMarket` = market, min delay 172 800 s, proposer / executor / canceller = testnet Safe;
+  `isProtectedRoleRevocation` is true for (DEFAULT_ADMIN_ROLE, timelock) and (OPERATOR_ROLE, market);
+- the deployer holds no role on any contract;
+- test USDC is **not yet enabled** on this market: `setPaymentToken` must be scheduled by the testnet Safe through the
+  48-hour timelock (unsigned Safe Transaction Builder files in [`deployments/safe-v3-hardened-2026-12-02/`](deployments/safe-v3-hardened-2026-12-02/)).
+  The VRF subscription ownership transfer to the testnet Safe is pending its acceptance (file 1 in the same folder).
+
+Deployment record: [`deployments/v3-hardened-58f65c2-2026-12-02.baseSepolia.json`](deployments/v3-hardened-58f65c2-2026-12-02.baseSepolia.json),
+script `scripts/sepolia/deploy-v3-hardened-58f65c2-2026-12-02-sepolia.cjs` (includes an on-chain replay of the
+zero-supply reward-capture attack: attacker net gain 0). The sections below describe earlier testnet deployments,
+kept for history.
+
 ## Base Sepolia deployment (10 November 2026)
 
 | Contract | Source | Address |

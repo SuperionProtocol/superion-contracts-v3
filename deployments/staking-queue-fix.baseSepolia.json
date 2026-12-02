@@ -1,0 +1,72 @@
+{
+  "version": "2.4-queue-fix-2026-11-29",
+  "dryRun": false,
+  "network": "baseSepolia",
+  "chainId": 84532,
+  "deployedAt": "2026-11-29T16:40:01.373Z",
+  "deployer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+  "contracts": {
+    "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "queueRecipientTimelock": "0x0b853CA97C741688e589344a95156711075c633E",
+    "marketV3FeesUnchanged": "0x5008803935b71E78F1b1dE154F4D5c85009995Ff",
+    "marketV3FeesStakingUnchanged": "0x81184cF6728Dc30a49806bb0910cd3570B739842",
+    "stakingQueueFix": "0xa83fC88Bd56579940322f31397F728A3D50d0da5"
+  },
+  "txs": {
+    "deploy_stakingQueueFix": "0x248b21fa4c2f2e2603db83b462294c4d9289c89af44026779b77064333f10da4",
+    "setQueueRecipient_timelock": "0x8014daa967c3911b6ab7a90a0c4ca3c99472ba2f8307b89e0432e81898e66a4a",
+    "approve_super": "0x5dfad78873d8751ef5a59c7eaa6fd1f0ebcfe2d28e7af109f6e984db6bc5fef2",
+    "replay_1_depositRewards_zeroSupply": "0x131fc276ff414228d62a7a3d96f2125f1681ad46ca54749824fcea1ae61df32b",
+    "replay_2_stake_1wei": "0x0ab2c1546b258db843c66c91bcaf0a2c7043efffed653f0c35e4ccde48c19f04",
+    "replay_3_depositRewards_1wei": "0xddc77ac477280a2b1c8be87eb30ea6c8d1c986d81ed3447d775ddc222188e8de",
+    "replay_4_claimRewards": "0x9ea962cb608de2a632573c7bc02f2fe17ae6d07d4f2c3eadbf9f87fc392c655b",
+    "replay_5_requestUnstake_1wei": "0xca9ddf13f5a5303e25ec5c7d69fb451896bd8bb1910ccdf9ea297526fd9d2c4c",
+    "staking_grant_ADMIN_timelock": "0x286f7a0ba93dda10bc1c426599b4ec3564ae2b797e43a8582dfaa87d0f399d03",
+    "staking_renounce_ADMIN_deployer": "0x5e9ef6ff8f6a41d8b2c4afae9708933ce449edda77393cd0f49b3453f7eb0014"
+  },
+  "blocks": {
+    "deploy_stakingQueueFix": 65242666,
+    "setQueueRecipient_timelock": 65242672,
+    "approve_super": 65242674,
+    "replay_1_depositRewards_zeroSupply": 65242680,
+    "replay_2_stake_1wei": 65242682,
+    "replay_3_depositRewards_1wei": 65242688,
+    "replay_4_claimRewards": 65243022,
+    "replay_5_requestUnstake_1wei": 65243023,
+    "staking_grant_ADMIN_timelock": 65243025,
+    "staking_renounce_ADMIN_deployer": 65243031
+  },
+  "constructorArgs": {
+    "stakingQueueFix": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      60
+    ]
+  },
+  "replay": {
+    "queuedAfterZeroSupplyDeposit": "0",
+    "timelockReceived": "1000000000000000000",
+    "attackerClaimedWei": "1",
+    "attackerNetWei": "0",
+    "note": "net = ce que le deployeur-attaquant recupere en plus de ce qu'il a lui-meme mis (le depot 'frais' de REWARD est compte a part)",
+    "queuedEnd": "0",
+    "totalSupplyEnd": "0",
+    "timelockReceivedTotal": "1000000000000000000"
+  },
+  "deployerEthBefore": "0.143901197048004411",
+  "readBack": {
+    "queueRecipient": "0x0b853CA97C741688e589344a95156711075c633E",
+    "rewardEligibilityDelay": "60",
+    "superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+    "adminTimelock": true,
+    "adminDeployer": false,
+    "operatorDeployer": false,
+    "totalSupply": "0",
+    "queuedRewards": "0",
+    "totalUnbonding": "1",
+    "superBalance": "1",
+    "block": 65243037
+  },
+  "deployerEthAfter": "0.143873420596630268"
+}

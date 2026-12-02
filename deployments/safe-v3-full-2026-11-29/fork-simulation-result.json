@@ -1,0 +1,10 @@
+{
+  "vrfOwnerAfter": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+  "earlyExecute": "refuse (normal)",
+  "readyAfter48h": true,
+  "usdcAfter": [
+    "true",
+    "3000000000",
+    "1000000000000"
+  ]
+}

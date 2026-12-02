@@ -1,0 +1,342 @@
+{
+  "version": "3.5-hardened-58f65c2-2026-12-02",
+  "sourceCommit": "58f65c2",
+  "dryRun": false,
+  "network": "baseSepolia",
+  "chainId": 84532,
+  "deployedAt": "2026-12-02T16:44:16.135Z",
+  "deployer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+  "usdcToken": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "contracts": {
+    "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "stakingV3": "0x3a77Ff86089923848022B8805a080eC76009B764",
+    "seatModule": "0xb4c392BA5C52bdDe9CDDdED3DBfC09abFbC69BB2",
+    "feeDistributor": "0x339bD61BF27fe66873f593bF7e06e932B9d57E2c",
+    "governanceTimelock": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+    "marketplaceV3": "0x4d7ABFEBAB7bf637051C4D16BD69fDD067bdae3D",
+    "drawEngine": "0x77654eAfe1e49457B67358a58eebc3493EEd5Df8",
+    "missionTerms": "0x51E689761da3da235748a6228c03500eb42104F8"
+  },
+  "txs": {
+    "vrf_createSubscription": "0xa89d53152ca534d2220ecce333b281e744fd1162e850e7337187f510f632f936",
+    "vrf_fundSubscriptionWithNative": "0xfedd12239364797f51b48c45b8f7b1dab571c235c90ad041cddf999198aa9706",
+    "deploy_stakingV3": "0xbd52bd73589431a78ba1f4016c0d8e10b11306a04ddd28249e8d352db2e4928d",
+    "deploy_seatModule": "0x28345ccc5fddebe139e82c31518a078be9f55f2587a892d0a514eaee93d5506c",
+    "deploy_feeDistributor": "0x8bd989100a17f203305c20427a66647c3a8e0127110044b8ff1674c4e4950cbc",
+    "deploy_governanceTimelock": "0x1764359b99295c87c148b7b199a02e25b4f6b2a714f87e1f4b9baa6967eb861a",
+    "deploy_marketplaceV3": "0xd04606e8da00840a169d75865d505e92f1ca397d18d59f3341caebec6ec375fc",
+    "vrf_addConsumer_engine": "0xd3c55bc64b1e9dbe5a2ab8e3aca8628704b05a0920a6aa919178ee0703aaa311",
+    "staking_setQueueRecipient_timelock": "0x8aaafbdd28137319165f81505e1350654540069d582e56c2be100efa50f0aada",
+    "staking_grant_OPERATOR_market": "0x3db289b9f10647eac7f5503503c2aa3e10f8df8703108a8ffb495bd119ca7a9b",
+    "staking_grant_ADMIN_timelock": "0x21a2219674cdba213a57b744ca180943df4dbb2c44063f5081659a644ba95d8d",
+    "staking_renounce_ADMIN_deployer": "0x15aa1fca03f28acfc13afe327562de5c36d90656fb984a7f86c56eb5e1058a04",
+    "vrf_requestSubscriptionOwnerTransfer_safe": "0x8f77834988a5f9e801a46c1523eb9b7aaa034c33c91d15d727f109f51694136b",
+    "replay_approve": "0x5bba1fb7aca22839ff0a732e4f5d60a87fac84b19f9a0e9aae45f160342f0f71",
+    "replay_1_depositRewards_zeroSupply": "0xb96a01ee29500953f6c82a06deac7895e0992abaa8223503b70bbcf0e1b5a4d3",
+    "replay_2_stake_1wei": "0xe9a0306010e73de3bc93485a7f42fd4e5cc216ee919c5977a00b43bfe27d14d5",
+    "replay_3_depositRewards_1wei": "0x11ec2e79bea8581a9fa2f66a9088db5be5f9e72bac81ecceda3b8aafbe416dc7",
+    "replay_4_claimRewards": "0x364df058826618100f60701895ddc42a1eb4fbeacb77fe459b1b1d26ae466cdd",
+    "replay_5_requestUnstake_1wei": "0x20f3905e6672ad80e6ff34143c7b05158f41c41cf52ecfc260e2dfd48cac9585"
+  },
+  "blocks": {
+    "vrf_createSubscription": 66539939,
+    "vrf_fundSubscriptionWithNative": 66539941,
+    "deploy_stakingV3": 66539947,
+    "deploy_seatModule": 66539949,
+    "deploy_feeDistributor": 66539955,
+    "deploy_governanceTimelock": 66539957,
+    "deploy_marketplaceV3": 66539964,
+    "vrf_addConsumer_engine": 66539971,
+    "staking_setQueueRecipient_timelock": 66539977,
+    "staking_grant_OPERATOR_market": 66539979,
+    "staking_grant_ADMIN_timelock": 66539981,
+    "staking_renounce_ADMIN_deployer": 66539983,
+    "vrf_requestSubscriptionOwnerTransfer_safe": 66539989,
+    "replay_approve": 66539994,
+    "replay_1_depositRewards_zeroSupply": 66540001,
+    "replay_2_stake_1wei": 66540007,
+    "replay_3_depositRewards_1wei": 66540008,
+    "replay_4_claimRewards": 66540338,
+    "replay_5_requestUnstake_1wei": 66540344
+  },
+  "constructorArgs": {
+    "stakingV3": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      60
+    ],
+    "seatModule": [],
+    "feeDistributor": [
+      "0x4d7ABFEBAB7bf637051C4D16BD69fDD067bdae3D",
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0x3a77Ff86089923848022B8805a080eC76009B764"
+    ],
+    "governanceTimelock": [
+      "172800",
+      [
+        "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+      ],
+      [
+        "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+      ],
+      "0x0000000000000000000000000000000000000000",
+      "0x4d7ABFEBAB7bf637051C4D16BD69fDD067bdae3D"
+    ],
+    "marketplaceV3": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0x3a77Ff86089923848022B8805a080eC76009B764",
+      "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      {
+        "feeBps": 1000,
+        "burnShareBps": 500,
+        "treasuryShareBps": 5000,
+        "challengePeriod": 180,
+        "voteCommitWindow": 1200,
+        "voteRevealWindow": 150,
+        "appealWindow": 120,
+        "arbitrationWindow": 3600,
+        "committeeSize": 3,
+        "appealCommitteeSize": 5,
+        "providerStakeBps": 2000,
+        "slashVerifierBps": 1000,
+        "slashChallengerBps": 1000,
+        "bondBps": 1000,
+        "penaltyBps": 500,
+        "voteFeeBps": 300,
+        "appealBondMultBps": 20000,
+        "maxJobStakeBps": 5000,
+        "minVerifierStake": "1000000000000000000000",
+        "minBond": "25000000000000000000",
+        "maxBond": "100000000000000000000000",
+        "minPenalty": "100000000000000000000",
+        "maxPenalty": "1000000000000000000000",
+        "minVoteFee": "10000000000000000000",
+        "maxVoteFee": "5000000000000000000000",
+        "verifierShareBps": 2500,
+        "responseWindow": 600,
+        "noRevealPenaltyBps": 1000
+      },
+      {
+        "coordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+        "subscriptionId": "58630050436509834644659735010625414231316889917782894257680260719611714209364",
+        "keyHash": "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
+        "confirmations": 3,
+        "callbackGasLimit": 2500000,
+        "nativePayment": true
+      },
+      "0x339bD61BF27fe66873f593bF7e06e932B9d57E2c",
+      "0xb4c392BA5C52bdDe9CDDdED3DBfC09abFbC69BB2"
+    ]
+  },
+  "vrf": {
+    "coordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+    "keyHash": "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
+    "confirmations": 3,
+    "callbackGasLimit": 2500000,
+    "nativePayment": true,
+    "subscriptionId": "58630050436509834644659735010625414231316889917782894257680260719611714209364",
+    "subscriptionState": {
+      "nativeBalance": "0.003",
+      "owner": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "consumers": [
+        "0x77654eAfe1e49457B67358a58eebc3493EEd5Df8"
+      ],
+      "pendingOwner": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+    }
+  },
+  "params": {
+    "feeBps": "1000",
+    "burnShareBps": "500",
+    "treasuryShareBps": "5000",
+    "challengePeriod": "180",
+    "voteCommitWindow": "1200",
+    "voteRevealWindow": "150",
+    "appealWindow": "120",
+    "arbitrationWindow": "3600",
+    "committeeSize": "3",
+    "appealCommitteeSize": "5",
+    "providerStakeBps": "2000",
+    "slashVerifierBps": "1000",
+    "slashChallengerBps": "1000",
+    "bondBps": "1000",
+    "penaltyBps": "500",
+    "voteFeeBps": "300",
+    "appealBondMultBps": "20000",
+    "maxJobStakeBps": "5000",
+    "minVerifierStake": "1000000000000000000000",
+    "minBond": "25000000000000000000",
+    "maxBond": "100000000000000000000000",
+    "minPenalty": "100000000000000000000",
+    "maxPenalty": "1000000000000000000000",
+    "minVoteFee": "10000000000000000000",
+    "maxVoteFee": "5000000000000000000000",
+    "verifierShareBps": "2500",
+    "responseWindow": "600",
+    "noRevealPenaltyBps": "1000"
+  },
+  "deployerEthBefore": "0.043709173476571414",
+  "readBack": {
+    "feeBps": "1000",
+    "treasuryShareBps": "5000",
+    "verifierShareBps": "2500",
+    "burnShareBps": "500",
+    "providerStakeBps": "2000",
+    "fd_market": "0x4d7ABFEBAB7bf637051C4D16BD69fDD067bdae3D",
+    "fd_superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+    "fd_staking": "0x3a77Ff86089923848022B8805a080eC76009B764",
+    "fd_epochLength": "604800",
+    "fd_claimWindow": "12",
+    "fd_inactivityEpochs": "4",
+    "fd_router": "0x0000000000000000000000000000000000000000",
+    "fd_keeper": "0x0000000000000000000000000000000000000000",
+    "market_treasury": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+    "market_fallbackTreasury": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+    "market_feeDistributor": "0x339bD61BF27fe66873f593bF7e06e932B9d57E2c",
+    "timelock_minDelay": "172800",
+    "timelock_safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "staking_queueRecipient": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+    "market_responseWindowParam": "600",
+    "market_voteCommitWindowParam": "1200",
+    "market_seatModule": "0xb4c392BA5C52bdDe9CDDdED3DBfC09abFbC69BB2"
+  },
+  "roles": [
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": true
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": true
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "label": "timelock",
+      "has": true
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "label": "timelock",
+      "has": true
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0x063Ad9C79F1027153047de564B646f9eB3048d54",
+      "label": "timelock",
+      "has": true
+    }
+  ],
+  "deployerEthAfter": "0.040262383344878914",
+  "replay": {
+    "timelockReceived": "1000000000000000000",
+    "queuedAfter": "0",
+    "attackerClaimedWei": "1",
+    "attackerNetWei": "0",
+    "totalSupplyEnd": "0"
+  }
+}

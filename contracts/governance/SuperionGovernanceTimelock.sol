@@ -15,6 +15,11 @@ interface IOfficialMarket {
     function hasRole(bytes32 role, address account) external view returns (bool);
 }
 
+interface IStakingAccess {
+    function hasRole(bytes32 role, address account) external view returns (bool);
+    function revokeRole(bytes32 role, address account) external;
+}
+
 /// @title SuperionGovernanceTimelock (LOCAL PROTOTYPE)
 /// @notice OpenZeppelin TimelockController plus:
 ///  1. the minimum delay can never be below 48 hours (construction and updateDelay);
@@ -30,6 +35,15 @@ interface IOfficialMarket {
 ///     Proposer/executor must be that Safe; no extra admin.
 ///  4. the official marketplace (sole allowed staking operator) can only change through this timelock
 ///     (`updateMarket`, itself >= 48h); one official marketplace at a time.
+///  5. H6 (2026-12-02) + M1 (2026-12-02): `revokeRole` and `renounceRole` executed by this timelock are
+///     filtered with the same protection:
+///       - OPERATOR_ROLE cannot be revoked from the current officialMarket (would freeze lock/unlock/slash);
+///       - DEFAULT_ADMIN_ROLE cannot be revoked/renounced from this timelock (would brick governance).
+///     `renounceRole` was previously unfiltered: AccessControl lets the caller (this timelock, during
+///     `_execute`) drop its own DEFAULT_ADMIN_ROLE on any target, which H6's revoke filter alone did not stop.
+///     Revoking OPERATOR_ROLE from a previous (no longer official) market remains allowed.
+///  6. M7 (2026-12-02): `updateMarket` atomically revokes OPERATOR_ROLE from the previous official market
+///     on staking (when this timelock is staking admin and the old market still holds the role).
 /// The marketplace bytecode is NOT changed by this rule.
 contract SuperionGovernanceTimelock is TimelockController {
     uint256 public constant MIN_DELAY_FLOOR = 48 hours;
@@ -48,6 +62,7 @@ contract SuperionGovernanceTimelock is TimelockController {
     error InvalidRoleSetup();
     error InvalidGovernanceSafe(address candidate);
     error RoleRecipientNotAllowed(bytes32 role, address account);
+    error ProtectedRoleRevocation(bytes32 role, address account);
     error InvalidOfficialMarket(address candidate);
     event SafeUpdated(address indexed oldSafe, address indexed newSafe);
     event OfficialMarketUpdated(address indexed oldMarket, address indexed newMarket);
@@ -83,21 +98,40 @@ contract SuperionGovernanceTimelock is TimelockController {
 
     /// @notice Change the official marketplace (sole allowed staking operator). Only through this timelock (>= 48h).
     ///         Sanity checks only (a contract can lie in its views): the real safeguard is Safe 2-of-3 + public 48h.
-    ///         The new marketplace must use the same staking and token and have this timelock as admin. The staking
-    ///         OPERATOR_ROLE still has to be granted (same batch is fine) and the old one revoked once its jobs end.
+    ///         The new marketplace must use the same staking and token and have this timelock as admin. The new
+    ///         market's OPERATOR_ROLE still has to be granted (same batch, after this call, is fine).
+    ///         M7: the previous official market loses OPERATOR_ROLE on staking in this same call (no bi-operator
+    ///         window). Settle or migrate open jobs on the old market before scheduling updateMarket.
+    ///         If officialMarket was unset (not possible after this constructor) or this timelock is not staking
+    ///         admin, the revoke is skipped rather than reverting the switch.
     function updateMarket(address newMarket) external {
         if (msg.sender != address(this)) revert TimelockUnauthorizedCaller(msg.sender);
         address old = officialMarket;
         if (newMarket == old || newMarket.code.length == 0) revert InvalidOfficialMarket(newMarket);
         IOfficialMarket n = IOfficialMarket(newMarket);
-        try n.staking() returns (address st) { if (st != IOfficialMarket(old).staking()) revert InvalidOfficialMarket(newMarket); }
-        catch { revert InvalidOfficialMarket(newMarket); }
-        try n.superToken() returns (address tk) { if (tk != IOfficialMarket(old).superToken()) revert InvalidOfficialMarket(newMarket); }
-        catch { revert InvalidOfficialMarket(newMarket); }
+        address st;
+        try n.staking() returns (address nst) {
+            if (old != address(0) && nst != IOfficialMarket(old).staking()) revert InvalidOfficialMarket(newMarket);
+            st = nst;
+        } catch { revert InvalidOfficialMarket(newMarket); }
+        try n.superToken() returns (address tk) {
+            if (old != address(0) && tk != IOfficialMarket(old).superToken()) revert InvalidOfficialMarket(newMarket);
+            // old == 0 (bootstrap): only require the view to succeed
+        } catch { revert InvalidOfficialMarket(newMarket); }
         try n.hasRole(DEFAULT_ADMIN_ROLE, address(this)) returns (bool ok) { if (!ok) revert InvalidOfficialMarket(newMarket); }
         catch { revert InvalidOfficialMarket(newMarket); }
         emit OfficialMarketUpdated(old, newMarket);
         officialMarket = newMarket;
+        // M7: drop OPERATOR_ROLE from the previous official market atomically (after the switch so H6 does
+        // not apply even if a future path routed this through _execute). No-op if this timelock is not
+        // staking admin or the old market does not hold the role. Constructor never leaves officialMarket
+        // at address(0); the old==0 branch is defensive only.
+        if (old != address(0) && old != newMarket && st != address(0)) {
+            IStakingAccess s = IStakingAccess(st);
+            if (s.hasRole(DEFAULT_ADMIN_ROLE, address(this)) && s.hasRole(OPERATOR_ROLE, old)) {
+                s.revokeRole(OPERATOR_ROLE, old);
+            }
+        }
     }
 
     function isAllowedRoleRecipient(bytes32 role, address account) public view returns (bool) {
@@ -106,10 +140,28 @@ contract SuperionGovernanceTimelock is TimelockController {
         return account == safe;
     }
 
+    /// @notice H6/M1: holders that this timelock must not `revokeRole` or `renounceRole`
+    ///         (official operator, self as admin).
+    function isProtectedRoleRevocation(bytes32 role, address account) public view returns (bool) {
+        if (role == OPERATOR_ROLE && account == officialMarket) return true;
+        if (role == DEFAULT_ADMIN_ROLE && account == address(this)) return true;
+        return false;
+    }
+
     function _execute(address target, uint256 value, bytes calldata data) internal override {
-        if (data.length >= 68 && bytes4(data[:4]) == this.grantRole.selector) {
-            (bytes32 role, address account) = abi.decode(data[4:68], (bytes32, address));
-            if (!isAllowedRoleRecipient(role, account)) revert RoleRecipientNotAllowed(role, account);
+        if (data.length >= 68) {
+            bytes4 sel = bytes4(data[:4]);
+            if (sel == this.grantRole.selector) {
+                (bytes32 role, address account) = abi.decode(data[4:68], (bytes32, address));
+                if (!isAllowedRoleRecipient(role, account)) revert RoleRecipientNotAllowed(role, account);
+            } else if (sel == this.revokeRole.selector || sel == this.renounceRole.selector) {
+                // Same ABI shape: (bytes32 role, address account). For renounceRole the second arg is
+                // callerConfirmation and AccessControl requires it == msg.sender (this timelock), so the
+                // DEFAULT_ADMIN_ROLE / self arm is the live brick path; OPERATOR_ROLE / officialMarket is
+                // also refused for consistency with revokeRole (would fail AccessControlBadConfirmation anyway).
+                (bytes32 role, address account) = abi.decode(data[4:68], (bytes32, address));
+                if (isProtectedRoleRevocation(role, account)) revert ProtectedRoleRevocation(role, account);
+            }
         }
         super._execute(target, value, data);
     }

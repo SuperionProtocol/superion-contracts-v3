@@ -23,10 +23,12 @@ See [`CHANGELOG.md`](CHANGELOG.md) for what changed since then.
 
 > **NOT AUDITED. Base Sepolia TESTNET only (chain id 84532). No V3 contract is deployed on Base mainnet.**
 
-Source: this repository at the commit that adds this section; the Solidity sources and tests are identical to the
-internal review commit `58f65c2` (security review fixes C1, H3, H6, M1 `renounceRole`, M7, H2 on top of the
-1 December freeze: bounded pause, arbiter safety exit, pull payouts, fee split 10 % = 5 / 2.5 / 2 / 0.5).
-Test suite at that commit: **449 passing, 0 failing** (`npx hardhat test`).
+**Active freeze for external review:** hardened V3 of **2 December 2026**. The Solidity sources and tests in this
+repository are identical to the internal review commit `58f65c2` (security review fixes C1, H3, H6, M1 `renounceRole`,
+M7, H2 on top of the 1 December freeze protections: bounded pause, arbiter safety exit, pull payouts, fee split
+10 % = 5 / 2.5 / 2 / 0.5). Test suite at that commit: **449 passing, 0 failing** (`npx hardhat test`). The seven
+contracts below were deployed and verified on Base Sepolia on 2 December 2026. Earlier testnet deployments, and the
+25 November 2026 count of **381** tests, are historical only and are superseded by this freeze.
 
 | Contract | Source | Address | Block |
 |---|---|---|---|
@@ -108,8 +110,11 @@ fulfilled within the draw window while the VRF subscription held a very small na
 
 ## USDC payment market (v3.2-usdc, Base Sepolia testnet)
 
-`contracts/v3/SuperionJobMarketplaceV3.sol` in this repository is the **USDC-enabled version** of the V3 market. It is
-deployed on Base Sepolia as `MarketplaceV3` at
+This section describes the earlier 21–25 November 2026 testnet market, kept for history. It is **superseded** by the
+hardened V3 freeze of 2 December 2026 (see "Current Base Sepolia deployment" above). The sources in this repository
+are now those of that 2 December freeze (USDC-enabled and hardened), not the 25 November snapshot.
+
+The November USDC-enabled market is deployed on Base Sepolia as `MarketplaceV3` at
 [`0x51B8E5813442EbA9668d713c10527De45a1Cbe79`](https://sepolia.basescan.org/address/0x51B8E5813442EbA9668d713c10527De45a1Cbe79#code)
 (deployment record: [`deployments/v3-usdc.baseSepolia.json`](deployments/v3-usdc.baseSepolia.json)). **Testnet only, not
 audited.** The earlier SUPER-only market listed in the table above (`0xdb2D…310D`) is unchanged and kept for history.
@@ -167,7 +172,8 @@ staking `0x0D62…6f99`, timelock `0x2Ea0…bf1E`, draw engine `0x0ecE…7541`, 
 
 - solc **0.8.24**, `viaIR: true`, `evmVersion: cancun`
 - Optimizer **runs = 1** for the market, FrozenVrfDraw, MissionTerms, timelock, guard and CodeMissionSuites
-  (USDC market runtime size 24,411 bytes, under the EIP-170 limit of 24,576; the earlier SUPER-only market was 23,543 bytes); runs = 200 for other files
+  (hardened V3 of 2 December: market runtime 23,925 bytes, under the EIP-170 limit of 24,576; the earlier November
+  USDC market was 24,411 bytes and the SUPER-only market was 23,543 bytes); runs = 200 for other files
 - `SuperionToken.sol`: optimizer disabled, `evmVersion: paris`, no viaIR (original verified settings)
 - `CertificateRegistry.sol`: runs = 200, viaIR, cancun (`certificates/hardhat.config.cjs`)
 
@@ -181,14 +187,17 @@ Requires Node.js 18+ (tested with Node 24) and Python 3 (to fetch pinned test de
 ```bash
 npm ci
 npm run prepare-deps     # Safe 1.4.1 artifacts + Chainlink 1.5.0 sources from npm, SRI/SHA-256 verified
-npx hardhat test         # expected: 351 passing (342 + 9 USDC payment tests)
+npx hardhat test         # expected: 449 passing, 0 failing (hardened V3 of 2 December 2026, sources = 58f65c2)
 
 cd certificates
 npm ci
 npx hardhat test         # expected: 30 passing
 ```
 
-Total: **381 passing, 0 failing** (351 V3 stack incl. 9 USDC payment tests + 30 CertificateRegistry). The 351 were run on 25 November 2026 on the USDC sources in this repository; the 30 certificate tests were last run on 11 November 2026 and the `certificates/` project is unchanged.
+The V3 stack suite at the **active freeze** (2 December 2026, internal review commit `58f65c2`) is **449 passing, 0 failing**.
+The CertificateRegistry is a separate Hardhat project; its 30 tests were last run on 11 November 2026 and the
+`certificates/` project is unchanged. An earlier published snapshot (25 November 2026, USDC market sources) reported
+351 V3-stack tests + 30 certificate tests = **381**; that figure is superseded and is not the current freeze.
 Some test files are labelled `RISK` / reproduction: they pass when they reproduce a documented, still-open design
 question (see `CHANGELOG.md`), not because the risk is absent. The VRF used in tests is a local mock with **no**
 cryptographic proof verification; only the Base Sepolia deployment uses the real Chainlink coordinator.
@@ -201,7 +210,8 @@ cryptographic proof verification; only the Base Sepolia deployment uses the real
   requested and awaits acceptance by the Safe.
 - The 48 h timelock delays and publishes governance changes; it does not prevent a bad proposal from being executed.
 - The committee draw skips at most 40 busy verifiers; if almost all verifiers are busy, the dispute goes to Safe arbitration.
-- Market runtime size margin under EIP-170 is small (165 bytes for the USDC market).
+- The earlier November USDC market had a small EIP-170 margin (165 bytes at 24,411 bytes). The active 2 December
+  hardened market is 23,925 bytes (651 bytes of margin).
 
 ## License
 

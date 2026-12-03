@@ -46,8 +46,11 @@ interface IBuybackRouter {
  *  denominator of a past epoch is final, and the sum of floor(pool * w / total) never exceeds the pool.
  *
  *  Verifier activity: a verifier must check in during the epoch (weight = current bond, must be registered
- *  and not suspended). A juror who does not reveal (missed draw) is reported by the marketplace at settlement,
- *  and so is every registry exit: weight for the current epoch is set to 0 and check-in is refused for
+ *  and not suspended). Missing a reveal does not suspend anyone and does not touch this pool
+ *  (ABSENT-VERIFIER-2026-11-29): a pure no-show is not penalized, and a commit without a reveal only pays
+ *  the marketplace's small no-reveal penalty. The marketplace reports a verifier here only when that
+ *  verifier leaves the registry — a voluntary exit, or an automatic removal once a slash drops the bond
+ *  under the minimum stake. The report sets the current-epoch weight to 0 and refuses check-in for
  *  `inactivityEpochs` more epochs.
  *  Claim requires being registered in the marketplace AT CLAIM TIME (someone who left gets nothing).
  */
@@ -65,7 +68,7 @@ contract SuperionFeeDistributor is ReentrancyGuard {
     // ---- governance parameters (bounded)
     uint256 public epochLength = 7 days;   // [1 hours, 30 days], applies from the next epoch
     uint256 public claimWindow = 12;       // epochs before unclaimed leftovers may be rolled over, [2, 104]
-    uint256 public inactivityEpochs = 4;   // suspension after a missed draw, [1, 52]
+    uint256 public inactivityEpochs = 4;   // suspension after leaving the registry, [1, 52]
     address public keeper;                 // may run swapAndBurn (governance may also run it)
     IBuybackRouter public router;          // address(0) = swaps disabled, reserve just accumulates
     mapping(address => uint256) public minSuperPerUnit; // price floor: SUPER-wei per smallest token unit (1e18 scaled); 0 = swaps disabled
@@ -182,8 +185,9 @@ contract SuperionFeeDistributor is ReentrancyGuard {
         emit BurnReserveAdded(token, amount);
     }
 
-    /// @notice Called by the marketplace for every juror who did not reveal (missed draw, at settlement) and for
-    ///         every registry exit. Never reverts for the market. Current-epoch weight -> 0 and no check-in before
+    /// @notice Called by the marketplace when a verifier leaves the registry: voluntary `exitVerifier`, or
+    ///         automatic removal after a slash drops the bond under the minimum stake. A missed reveal is not
+    ///         reported. Never reverts for the market. Current-epoch weight -> 0 and no check-in before
     ///         epoch e + 1 + inactivityEpochs (so "exit, keep the capital elsewhere, come back to claim" does not pay).
     function onVerifierInactive(address v) external onlyMarket {
         uint256 e = _advance();

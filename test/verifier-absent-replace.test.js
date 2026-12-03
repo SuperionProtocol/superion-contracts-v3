@@ -6,7 +6,9 @@
 //    one who already sat on this job, never a party; the absent one is NOT slashed and only loses that dispute's fee;
 //  - a verifier who votes against the majority that an APPEAL jury overturns is still slashed (unchanged);
 //  - NO-REVEAL-PENALTY (29 Nov, Mensur): a juror who COMMITS but never REVEALS loses a SMALL share of the duty penalty
-//    (noRevealPenaltyBps, default 10 %, max 25 %), no fee-pool suspension. A pure no-show (no commit) loses nothing.
+//    (noRevealPenaltyBps, default 10 %, max 25 %). The missed reveal itself does not suspend fee-pool check-in.
+//    If that slash drops the bond under the minimum stake, the verifier is removed and that removal notifies
+//    the fee module (F-02). A pure no-show (no commit) loses nothing.
 const {expect}=require('chai');const {loadFixture}=require('@nomicfoundation/hardhat-network-helpers');
 const H=require('../helpers/filing-shortage-fixture.cjs');const {ethers,P,S,time}=H;const {oracle}=require('../helpers/legacy-vrf-fixture.cjs');
 const {artifacts}=require('hardhat');const fs=require('fs');const evidence=[];
@@ -106,7 +108,7 @@ describe('ABSENT VERIFIER 2026-11-29: no penalty for a no-show, random replaceme
   evidence.push({case:'full-dispute-after-replacement',outcome:'creator wins (refund)',absentFee:0n,voterFee:after[1]-before[1],newcomerFee:after[2]-before[2]});
  });
 
- it('NO-REVEAL PENALTY: a juror who commits but never reveals loses only the SMALL penalty (10 % of the duty penalty), is recorded absent, unpaid, and NOT suspended from the verifier fee pool',async()=>{
+ it('NO-REVEAL PENALTY: a juror who commits but never reveals loses only the SMALL penalty (10 % of the duty penalty) and is recorded absent and unpaid; a min-stake bond is removed and the fee module is notified',async()=>{
   const f=await loadFixture(fxt);const {id,c}=await dispute(f);for(const a of c)await commit(f,id,a,true);
   const rd=await f.market.rounds(id,0);await time.increaseTo(rd.commitDeadline+1n);await reveal(f,id,c[0],true);await reveal(f,id,c[1],true);
   await time.increaseTo(rd.revealDeadline+1n);const rcR=await(await f.market.resolveDispute(id)).wait();expect(events(f,rcR,'VerifierPenalized').length).to.equal(0);
@@ -119,8 +121,11 @@ describe('ABSENT VERIFIER 2026-11-29: no penalty for a no-show, random replaceme
   expect(await f.token.balanceOf(c[2])).to.equal(b);expect((await f.market.verifiers(c[2])).bond).to.equal(S('1000')-small);
   expect((await f.market.verifiers(c[2])).reserved).to.equal(0n);expect((await f.market.verifiers(c[2])).duties).to.equal(0n);
   expect(await f.token.totalSupply()).to.be.lte(sup0-small); // the small penalty is burned like every slash
-  const fd=await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor());expect(await fd.suspendedUntil(c[2])).to.equal(0n); // no pool suspension
-  evidence.push({case:'no-reveal-small-penalty',dutyPenalty:d.penalty,smallPenalty:small,share:'10 %',feePoolSuspension:false});
+  expect((await f.market.verifiers(c[2])).indexPlus1).to.equal(0n); // 990 < minVerifierStake: registry removal
+  const fd=await ethers.getContractAt('SuperionFeeDistributor',await f.market.feeDistributor());
+  const e=await fd.currentEpoch();
+  expect(await fd.suspendedUntil(c[2])).to.equal(e+1n+await fd.inactivityEpochs()); // F-02: removal notifies; the missed reveal itself does not
+  evidence.push({case:'no-reveal-small-penalty',dutyPenalty:d.penalty,smallPenalty:small,share:'10 %',removedBelowMinStake:true,feePoolNotifiedOnRemoval:true});
  });
 
  it('NO-REVEAL PENALTY vs NO-SHOW in the same dispute: the replaced no-show (never committed) loses nothing; the juror who committed without revealing pays the small penalty; parameter 0 switches it off',async()=>{

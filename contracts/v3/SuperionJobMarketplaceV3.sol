@@ -540,7 +540,8 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
                 }
             } else {
                 emit VerifierAbsent(jobId, v);
-                // NO-REVEAL-PENALTY-2026-11-29: committed (2) but never revealed => small penalty, no pool suspension.
+                // NO-REVEAL-PENALTY-2026-11-29: committed (2) but never revealed => small penalty.
+                // The missed reveal itself does not suspend. If the slash removes the verifier, _penalize notifies (F-02).
                 // A pure no-show (1: never committed) is never penalized.
                 if (mv == 2) toBurn += _penalize(jobId, v, noReveal);
             }
@@ -662,7 +663,14 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         staking.slash(v, p);
         emit VerifierPenalized(jobId, v, p);
         // Registry membership rule stays GLOBAL/current (not a mission term).
-        if (info.indexPlus1 != 0) { (uint256 minStake,) = terms.registryRule(); if (info.bond < minStake) _removeFromList(v); }
+        // F-02: removal below the minimum notifies the fee module, same as exitVerifier.
+        if (info.indexPlus1 != 0) {
+            (uint256 minStake,) = terms.registryRule();
+            if (info.bond < minStake) {
+                _removeFromList(v);
+                feeDistributor.onVerifierInactive(v); // after the registry update
+            }
+        }
     }
 
     function _payProvider(uint256 jobId, Job storage j) internal {

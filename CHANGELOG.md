@@ -2,6 +2,14 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3-local — 3 December — F-02 slash removal notifies the fee module (LOCAL ONLY)
+
+Nothing deployed. No mainnet. Not audited.
+
+- **F-02 (`SuperionJobMarketplaceV3._penalize`)**: when a slash drops a verifier's bond under the current minimum stake, the existing registry removal now calls `SuperionFeeDistributor.onVerifierInactive`, the same notice `exitVerifier` already sends. Current-epoch weight goes to 0 and check-in is refused for `inactivityEpochs`. A slash that leaves the verifier registered does not notify. A pure no-show is still not penalized and not suspended. A commit without a reveal still pays only the small penalty; the fee module hears about it only when that penalty also removes the verifier. `verifierClaimable` still requires registration at claim time (F-03, unchanged). The marketplace constructor calls `feeDistributor`, so that address cannot be zero.
+- **Comment**: `SuperionFeeDistributor` no longer says a missed reveal is reported at settlement. That suspension was removed on 29 November 2026 (test C2).
+- Tests: `test/audit-f02-slash-fee-2026-12-03.test.js` (5 new). The minimum-bond no-reveal case in `test/verifier-absent-replace.test.js` now expects the fee notice, because the bond falls under the minimum. Full suite **464 passing, 0 failing**. Bytecode (EIP-170 24,576): market 24,031 B (was 23,925; margin 545). Seats unchanged at 11,264 B.
+
 ## v3-hardened-f1f2 — 3 December — F1 + F2 merged and Base Sepolia redeploy
 
 Commit [`a622955`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a622955632bc94d962a8d377e408a8a7d51ea9c0) on `main`. **Base Sepolia only (84532). Not audited. No mainnet.**

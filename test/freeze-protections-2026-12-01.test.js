@@ -191,31 +191,38 @@ describe("FREEZE-2026-12-01 B. Arbiter safety exit (30 days of active time in Ph
     return { id, c };
   }
 
-  it("ROUND 0 (no majority): before 30 days -> TooEarly; after -> neutral unwind, nobody penalized, every amount exact", async function () {
+  it("ROUND 0 (no majority): before 30 days -> TooEarly; after -> delivered work is paid, challenger bond forfeited, jurors not penalized", async function () {
     const f = await loadFixture(fx3);
     const { id, c } = await noMajorityArbitration(f);
     const since = await f.market.arbitrationSince(id);
     expect(since).to.equal(BigInt(await time.latest())); // active clock == wall clock (no pause yet)
     const d = await f.market.disputes(id), j = await f.market.jobs(id);
     const bal = async (a) => f.token.balanceOf(a);
-    const b0 = { creator: await bal(f.creator), ch: await bal(f.challenger), v0: await bal(c[0]), v1: await bal(c[1]), v2: await bal(c[2]),
-      locked: await f.staking.lockedStake(f.provider.address), bond2: (await f.market.verifiers(c[2])).bond, mkt: await bal(f.market.target) };
+    const b0 = { creator: await bal(f.creator), provider: await bal(f.provider), ch: await bal(f.challenger), v0: await bal(c[0]), v1: await bal(c[1]), v2: await bal(c[2]),
+      locked: await f.staking.lockedStake(f.provider.address), bond2: (await f.market.verifiers(c[2])).bond, mkt: await bal(f.market.target),
+      treasury: await bal(f.treasury), supply: await f.token.totalSupply() };
     await time.setNextBlockTimestamp(since + 30n * DAY);
     await expect(f.market.connect(f.outsider).emergencyRelease(id)).to.be.revertedWithCustomError(f.market, "TooEarly");
     await time.setNextBlockTimestamp(since + 30n * DAY + 1n);
+    // F2: 1 000 SUPER job, 5 % fee. Two revealing jurors take their vote fee from the bond; the remainder goes to the
+    // provider, not the challenger. Creator is not refunded. Fee split stays 25 treasury + 15 stakers + 10 burn.
+    const payout = S(950), fee = S(50), bondLeft = d.bond - 2n * d.voteFee;
     await expect(f.market.connect(f.outsider).emergencyRelease(id))
       .to.emit(f.market, "ArbiterTimedOut").withArgs(id, 0, false)
-      .and.to.emit(f.market, "JobRefunded").withArgs(id, f.creator.address, S(1000))
+      .and.to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, payout, fee, S(10), S(15))
       .and.to.emit(f.market, "VerifierAbsent").withArgs(id, c[2]);
     const jj = await f.market.jobs(id), dd = await f.market.disputes(id);
-    expect(jj.status).to.equal(Status.Refunded); expect(dd.phase).to.equal(Phase.Done);
+    expect(jj.status).to.equal(Status.Finalized); expect(dd.phase).to.equal(Phase.Done);
     expect(jj.budget).to.equal(0n); expect(jj.lockedStake).to.equal(0n); expect(dd.bond).to.equal(0n);
-    expect((await bal(f.creator)) - b0.creator).to.equal(S(1000));
-    expect((await bal(f.challenger)) - b0.ch).to.equal(d.bond - 2n * d.voteFee);
+    expect((await bal(f.creator)) - b0.creator).to.equal(0n);
+    expect((await bal(f.challenger)) - b0.ch).to.equal(0n);
+    expect((await bal(f.provider)) - b0.provider).to.equal(payout + bondLeft);
     expect((await bal(c[0])) - b0.v0).to.equal(d.voteFee);
     expect((await bal(c[1])) - b0.v1).to.equal(d.voteFee);
     expect((await bal(c[2])) - b0.v2).to.equal(0n);
-    expect((await f.market.verifiers(c[2])).bond).to.equal(b0.bond2); // commit-without-reveal NOT penalized in a neutral unwind
+    expect((await bal(f.treasury)) - b0.treasury).to.equal(S(25));
+    expect(b0.supply - (await f.token.totalSupply())).to.equal(S(10));
+    expect((await f.market.verifiers(c[2])).bond).to.equal(b0.bond2); // commit-without-reveal NOT penalized
     for (const v of c) { const i = await f.market.verifiers(v); expect(i.duties).to.equal(0n); expect(i.reserved).to.equal(0n); }
     expect(b0.locked - (await f.staking.lockedStake(f.provider.address))).to.equal(j.lockedStake); // provider stake unlocked, not slashed
     expect(b0.mkt - (await bal(f.market.target))).to.equal(S(1000) + d.bond); // escrow fully released
@@ -235,7 +242,7 @@ describe("FREEZE-2026-12-01 B. Arbiter safety exit (30 days of active time in Ph
     await expect(f.market.connect(f.outsider).emergencyRelease(id)).to.be.revertedWithCustomError(f.market, "TooEarly");
     await time.setNextBlockTimestamp(since + 30n * DAY + span + 1n);
     await f.market.connect(f.outsider).emergencyRelease(id);
-    expect((await f.market.jobs(id)).status).to.equal(Status.Refunded);
+    expect((await f.market.jobs(id)).status).to.equal(Status.Finalized);
   });
 
   it("the arbiter keeps priority: it can still decide after the timeout as long as nobody used the exit", async function () {

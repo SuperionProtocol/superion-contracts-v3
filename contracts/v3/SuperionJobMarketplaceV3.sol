@@ -475,8 +475,9 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
     ///         pauses excluded) after the dispute entered Phase.Arbitration without any arbiter decision:
     ///         - appeal round (round 1): a real round-0 jury majority exists -> settle with THAT outcome, exactly as if
     ///           the arbiter had confirmed it (arbitrate(jobId, outcomeValid));
-    ///         - round 0 (draw failed or no majority): neutral unwind in the module, nobody penalized: creator refunded,
-    ///           provider stake unlocked, revealing jurors get their vote fee, challenger gets the bond remainder.
+    ///         - round 0 (draw failed or no majority): the delivered work stands (module). Provider is paid as a normal
+    ///           finalize (budget minus fee, fee split), stake unlocked, revealing jurors paid from the bond.
+    ///           The bond remainder is forfeited to the provider. The creator is not refunded.
     ///         The arbiter can still decide at any time before someone calls this. Blocked while paused (bounded).
     function emergencyRelease(uint256 jobId) external {
         if (disputes[jobId].round == 0) _delegateSeats(); // never returns

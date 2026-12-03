@@ -2,13 +2,16 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
-## v3-local — 3 December — F1 stake-operator gate + F2 delivered-work safety exit
+## v3-hardened-f1f2 — 3 December — F1 + F2 merged and Base Sepolia redeploy
 
-Nothing deployed, nothing merged to `main`. Local hardening only.
+Commit [`a622955`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a622955632bc94d962a8d377e408a8a7d51ea9c0) on `main`. **Base Sepolia only (84532). Not audited. No mainnet.**
 
 - **F1 (`SuperionGovernanceTimelock.updateMarket`)**: the call reverts `UpdateMarketWhileStaked(totalSupply)` while the shared staking contract still has stSUPER. Locked and unlocked stake are both covered, because a new operator could `lock` free stake and then `slash` it to itself. The supply is read from the staking address the current official market already reports (the candidate must match it). On revert, nothing changes: the current operator keeps `OPERATOR_ROLE`, and a same-batch `grantRole` to the new market cannot land. Unbonding and unclaimed rewards are not slashable. A market migration remains possible only once `totalSupply()` is zero. Marketplace bytecode is unchanged.
 - **F2 (`SuperionMarketV3Seats.emergencyRelease`, round 0 only)**: when a delivered job reaches the 30-day silent-arbiter exit with no jury verdict, the provider is paid as a normal finalize (budget minus the frozen fee, same fee split), the provider stake is unlocked and not slashed, revealing jurors still receive their vote fee, and the challenge-bond remainder is forfeited to the provider. The creator is not refunded. This removes the free self-challenge (and the sockpuppet variant). Appeal-round `emergencyRelease`, jury majorities and an actual `arbitrate` decision are unchanged. No new storage variable.
 - Tests: `test/audit-f1-f2-2026-12-03.test.js` (10 new). The round-0 case in `test/freeze-protections-2026-12-01.test.js` expects the new payout. Full suite **459 passing, 0 failing**. Bytecode (EIP-170 24,576): market 23,925 B (unchanged, margin 651), seats 11,264 B (was 10,889; margin 13,312), timelock 8,590 B (was 8,454; margin 15,986), staking 13,046 B (unchanged).
+
+- Redeployed the whole V3 stack on **Base Sepolia only** on 3 December 2026 (see README, "Current Base Sepolia deployment — hardened V3 F1+F2"). Record: [`deployments/v3-hardened-f1f2-a622955-2026-12-03.baseSepolia.json`](deployments/v3-hardened-f1f2-a622955-2026-12-03.baseSepolia.json). Previous testnet stacks (including 2 December) are unchanged on-chain and obsolete for pilots. Nothing on Base mainnet. VRF ownership transfer to the testnet Safe and USDC `setPaymentToken` remain pending Safe signatures ([`deployments/safe-v3-f1f2-2026-12-03/`](deployments/safe-v3-f1f2-2026-12-03/)).
+
 
 ## v3-hardened — 2 December — security review M1 + Base Sepolia redeploy
 

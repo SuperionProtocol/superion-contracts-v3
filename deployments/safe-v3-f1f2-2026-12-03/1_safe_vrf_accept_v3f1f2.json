@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796264807256,
+  "meta": {
+    "name": "Superion V3 durcie F1+F2 a622955 (3 dec) : accepter l'abonnement VRF",
+    "description": "Safe de TEST uniquement : 0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6 sur Base Sepolia (chainId 84532). NE PAS utiliser le Safe principal 0xB633ae886bbb0939E0cB7130be0D367CED9f87D4. Appel DIRECT au coordinateur Chainlink VRF 2.5 0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE (pas via le Timelock). Une seule transaction (CALL).",
+    "txBuilderVersion": "1.16.5",
+    "createdFromSafeAddress": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+  },
+  "transactions": [
+    {
+      "to": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+      "value": "0",
+      "data": "0xb2a7cac57a3576ddfd27901170d30fc1fd1a6ae9596d09ce8067d663ffe7e24f1da2b4de",
+      "contractMethod": {
+        "name": "acceptSubscriptionOwnerTransfer",
+        "payable": false,
+        "inputs": [
+          {
+            "internalType": "uint256",
+            "name": "subId",
+            "type": "uint256"
+          }
+        ]
+      },
+      "contractInputsValues": {
+        "subId": "55276630812469173447966174712859720565982661279887671969696340416538469381342"
+      }
+    }
+  ]
+}

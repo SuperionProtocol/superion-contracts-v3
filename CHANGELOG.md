@@ -2,6 +2,13 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3-local — 3 December — residual exit after a slash keeps the original suspension (LOCAL ONLY)
+
+Nothing deployed. No mainnet. Not audited.
+
+- **Follow-up to F-02 (`SuperionMarketV3Seats.exitVerifier`)**: `onVerifierInactive` runs only when this call removes the verifier from the registry. A slash already notified the fee module. Unlocking the leftover bond later, including after other duties kept `exitVerifier` reverting `StakeReserved`, does not start a new `inactivityEpochs` ban. A voluntary exit of a verifier who is still listed still notifies.
+- Marketplace runtime bytecode stays 24,031 B (EIP-170 margin 545). Seats runtime 11,274 B (was 11,264; margin 13,302).
+
 ## v3-local — 3 December — F-02 slash removal notifies the fee module (LOCAL ONLY)
 
 Nothing deployed. No mainnet. Not audited.

@@ -234,18 +234,21 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     }
 
     /// @notice Same as before in the market.
+    ///         Notifies the fee module only when this call is the registry exit. A slash that already removed
+    ///         the verifier notified it then; unlocking the residual bond later must not start a new ban.
     function exitVerifier() external onlyDelegated nonReentrant {
         MarketV3Base.VerifierInfo storage v = verifiers[msg.sender];
         // A frozen candidate, a selected or a seated juror can neither leave the list nor recover its bond.
         if (_held(msg.sender) != 0 || _drawEngine().candidacy(msg.sender) != 0) revert StakeReserved();
-        if (v.indexPlus1 != 0) _removeFromList(msg.sender);
+        bool listed = v.indexPlus1 != 0;
+        if (listed) _removeFromList(msg.sender);
         uint256 released;
         if (v.duties == 0 && v.bond > 0) {
             released = v.bond;
             v.bond = 0;
             _stakingC().unlock(msg.sender, released);
         }
-        IMarketLinks(address(this)).feeDistributor().onVerifierInactive(msg.sender); // after all state changes
+        if (listed) IMarketLinks(address(this)).feeDistributor().onVerifierInactive(msg.sender); // after all state changes
         emit VerifierExited(msg.sender, released);
     }
 

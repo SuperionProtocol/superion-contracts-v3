@@ -155,8 +155,11 @@ describe("F-02: slash below minimum stake notifies FeeDistributor (LOCAL)", func
     await expect(f.fd.connect(A).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
     await expect(f.fd.connect(B).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
 
-    // Same epoch: exit refreshes the same suspension deadline, then a new registration still cannot check in.
-    await expect(f.market.connect(A).exitVerifier()).to.emit(f.fd, "VerifierSuspended").withArgs(A.address, e, e + 2n);
+    // Unlocking the residual bond is not a second registry exit: the slash deadline stays.
+    const untilA = await f.fd.suspendedUntil(A.address);
+    expect(untilA).to.equal(e + 2n);
+    await expect(f.market.connect(A).exitVerifier()).to.not.emit(f.fd, "VerifierSuspended");
+    expect(await f.fd.suspendedUntil(A.address)).to.equal(untilA);
     await register(f, A, S(1000));
     await expect(f.fd.connect(A).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
     expect((await f.market.verifiers(A.address)).indexPlus1).to.not.equal(0n);
@@ -181,10 +184,18 @@ describe("F-02: slash below minimum stake notifies FeeDistributor (LOCAL)", func
     await expect(f.fd.connect(A).claim(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
     await expect(f.fd.connect(B).claim(VER, ta, e)).to.be.revertedWithCustomError(f.fd, "NothingToClaim");
     await expect(f.fd.connect(A).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed"); // epoch e+1, suspended until e+2
+    // A later epoch would restart the ban if exitVerifier notified again. It keeps the slash deadline.
+    const untilB = await f.fd.suspendedUntil(B.address);
+    expect(untilB).to.equal(e + 2n);
+    await expect(f.market.connect(B).exitVerifier()).to.not.emit(f.fd, "VerifierSuspended");
+    expect(await f.fd.suspendedUntil(B.address)).to.equal(untilB);
+    await register(f, B, S(1000));
+    await expect(f.fd.connect(B).checkIn()).to.be.revertedWithCustomError(f.fd, "NotAllowed");
     await f.fd.connect(C).checkIn(); // still registered, not suspended
     await nextEpoch(f);
     expect(await f.fd.currentEpoch()).to.equal(e + 2n);
     await f.fd.connect(A).checkIn();
+    await f.fd.connect(B).checkIn();
     expect(await f.token.balanceOf(await f.market.getAddress())).to.equal(0n);
     expect(await f.token.balanceOf(await f.fd.getAddress())).to.equal(await f.fd.liabilities(ta));
   });

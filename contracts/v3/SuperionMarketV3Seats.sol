@@ -9,6 +9,10 @@ import {MissionTerms} from "../terms/MissionTerms.sol";
 
 interface IFeeHook { function onVerifierInactive(address v) external; }
 
+interface IFeeSplit {
+    function distribute(uint256 jobId, address token, uint256 fee, address treasury) external returns (uint256 burned, uint256 toStakers);
+}
+
 interface IMarketLinks {
     function drawEngine() external view returns (FrozenVrfDraw);
     function terms() external view returns (MissionTerms);
@@ -71,6 +75,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     /// while keeping feesFromBond * r well below 2^256-1 for any budget/bond reachable with finite verifier stake.
     uint256 public constant MAX_SUPER_PER_UNIT = 1e24;
     bytes32 internal constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+    uint256 internal constant BPS = 10_000;
 
     // Same signatures as the market's events/errors (identical topics/selectors; logged/reverted at the market address).
     event CommitteeSelected(uint256 indexed jobId, address[] committee, uint256 voteCommitDeadline, uint256 voteRevealDeadline);
@@ -99,7 +104,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     event ArbiterTimedOut(uint256 indexed jobId, uint256 round, bool roundZeroOutcomeApplied);
     event VerifierFeePaid(uint256 indexed jobId, address indexed verifier, uint256 amount);
     event VerifierAbsent(uint256 indexed jobId, address indexed verifier);
-    event JobRefunded(uint256 indexed jobId, address indexed creator, uint256 amount);
+    event JobFinalized(uint256 indexed jobId, address indexed provider, uint256 payout, uint256 fee, uint256 burned, uint256 toStakers);
 
     constructor() { _self = address(this); }
     // Under DELEGATECALL address(this) is the market: its immutable links are read from the market itself, so the module
@@ -319,12 +324,17 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         }
     }
 
-    // ------------------------------------------------------------------ FREEZE-2026-12-01: arbiter safety exit (round 0)
+    // ------------------------------------------------------------------ FREEZE-2026-12-01 + F2 (2026-12-03): arbiter safety exit (round 0)
     /// @notice Reached through market.emergencyRelease when the dispute is in round 0 (the market itself settles an
     ///         appeal round with the round-0 jury outcome). ARBITER_TIMEOUT of active time after Phase.Arbitration began
-    ///         with no arbiter decision: NEUTRAL UNWIND, nobody is penalized or slashed. Creator gets the whole budget
-    ///         back, the provider's stake is unlocked, every revealing juror gets the normal vote fee from the bond (and
-    ///         its seat reservation is released), the challenger gets the bond remainder. Status -> Refunded.
+    ///         with no arbiter decision.
+    ///         F2: work was already delivered (the job reached Completed before the challenge). A missing jury and a
+    ///         silent arbiter must not refund the creator and hand the challenge bond back: that made a self-challenge
+    ///         (or a sockpuppet challenge) a free way to keep the work and the budget. The pre-dispute outcome stands:
+    ///         the provider is paid exactly like a normal finalize (budget minus the frozen fee, fee split unchanged),
+    ///         their stake is unlocked and not slashed, revealing jurors are still paid their vote fee from the bond,
+    ///         and the bond remainder is forfeited to the provider. No verifier is penalized. Status -> Finalized.
+    ///         Jury majorities, appeals and an actual arbiter decision are unchanged and still run in the market.
     function emergencyRelease(uint256 jobId) external onlyDelegated nonReentrant whenNotPaused {
         MarketV3Base.Job storage j = jobs[jobId];
         MarketV3Base.Dispute storage d = disputes[jobId];
@@ -344,7 +354,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
             address v = c[i];
             MarketV3Base.VerifierInfo storage info = verifiers[v];
             info.duties -= 1;
-            info.reserved -= penalty; // duty closed, no penalty in a neutral unwind
+            info.reserved -= penalty; // duty closed; a missing verdict does not slash the juror
             if (memberVote[jobId][v] >= 3) {
                 uint256 pay = fee < potLeft ? fee : potLeft;
                 potLeft -= pay;
@@ -355,17 +365,27 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         j.lockedStake = 0;
         uint256 budget = j.budget;
         j.budget = 0;
-        j.status = MarketV3Base.Status.Refunded;
+        j.status = MarketV3Base.Status.Finalized;
+        address pt = __jobPaymentToken[jobId];
+        uint256 protocolFee = (budget * j.feeBps) / BPS;
+        uint256 payout = budget - protocolFee;
+        address provider = j.provider;
+        address treasury = j.treasury;
         emit ArbiterTimedOut(jobId, 0, false);
         // interactions (after all state changes)
-        if (locked > 0) _stakingC().unlock(j.provider, locked);
+        if (locked > 0) _stakingC().unlock(provider, locked);
         for (uint256 i = 0; i < n; ++i) {
             if (paid[i] == address(0)) emit VerifierAbsent(jobId, c[i]);
             else if (amt[i] > 0) { _send(bt, paid[i], amt[i]); emit VerifierFeePaid(jobId, paid[i], amt[i]); }
         }
-        _send(__jobPaymentToken[jobId], j.creator, budget);
-        emit JobRefunded(jobId, j.creator, budget);
-        _send(bt, d.challenger, potLeft);
+        // Same payout as _payProvider: net budget to the provider, whole fee to the distributor.
+        _send(pt, provider, payout);
+        // Bond remainder compensates the provider. Returning it to the challenger made the stall free.
+        if (potLeft > 0) _send(bt, provider, potLeft);
+        address fd = address(IMarketLinks(address(this)).feeDistributor());
+        IERC20(pt).safeTransfer(fd, protocolFee);
+        (uint256 burned, uint256 toStakers) = IFeeSplit(fd).distribute(jobId, pt, protocolFee, treasury);
+        emit JobFinalized(jobId, provider, payout, protocolFee, burned, toStakers);
     }
 
     // ---- helpers: verbatim copies of MarketV3Base (same storage, module immutables)

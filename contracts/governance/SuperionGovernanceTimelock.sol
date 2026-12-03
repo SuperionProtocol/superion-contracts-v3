@@ -18,6 +18,7 @@ interface IOfficialMarket {
 interface IStakingAccess {
     function hasRole(bytes32 role, address account) external view returns (bool);
     function revokeRole(bytes32 role, address account) external;
+    function totalSupply() external view returns (uint256);
 }
 
 /// @title SuperionGovernanceTimelock (LOCAL PROTOTYPE)
@@ -44,7 +45,10 @@ interface IStakingAccess {
 ///     Revoking OPERATOR_ROLE from a previous (no longer official) market remains allowed.
 ///  6. M7 (2026-12-02): `updateMarket` atomically revokes OPERATOR_ROLE from the previous official market
 ///     on staking (when this timelock is staking admin and the old market still holds the role).
-/// The marketplace bytecode is NOT changed by this rule.
+///  7. F1 (2026-12-03): `updateMarket` reverts while that staking still has stSUPER (`totalSupply() > 0`).
+///     Locked and unlocked stake are both covered. A new operator cannot be installed over existing stakers.
+///     Unbonding and unclaimed rewards stay with their owners (they are not slashable). Migration remains
+///     possible once nobody is staked. The marketplace bytecode is NOT changed by this rule.
 contract SuperionGovernanceTimelock is TimelockController {
     uint256 public constant MIN_DELAY_FLOOR = 48 hours;
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -64,6 +68,8 @@ contract SuperionGovernanceTimelock is TimelockController {
     error RoleRecipientNotAllowed(bytes32 role, address account);
     error ProtectedRoleRevocation(bytes32 role, address account);
     error InvalidOfficialMarket(address candidate);
+    /// @notice F1: refuse to point staking's operator at a new market while any stSUPER still exists.
+    error UpdateMarketWhileStaked(uint256 totalStaked);
     event SafeUpdated(address indexed oldSafe, address indexed newSafe);
     event OfficialMarketUpdated(address indexed oldMarket, address indexed newMarket);
 
@@ -97,11 +103,16 @@ contract SuperionGovernanceTimelock is TimelockController {
     }
 
     /// @notice Change the official marketplace (sole allowed staking operator). Only through this timelock (>= 48h).
-    ///         Sanity checks only (a contract can lie in its views): the real safeguard is Safe 2-of-3 + public 48h.
+    ///         Sanity checks only (a contract can lie in its views): the real safeguard is Safe 2-of-3 + public 48h,
+    ///         plus F1 below.
     ///         The new marketplace must use the same staking and token and have this timelock as admin. The new
     ///         market's OPERATOR_ROLE still has to be granted (same batch, after this call, is fine).
+    ///         F1: reverts `UpdateMarketWhileStaked` when the shared staking's `totalSupply()` is not zero. The supply
+    ///         is read from the staking address the current official market already reports (the new market must match
+    ///         it, so it cannot point this check at an empty contract). No state change happens on revert, so the
+    ///         current operator is not revoked and cannot be replaced in the same batch.
     ///         M7: the previous official market loses OPERATOR_ROLE on staking in this same call (no bi-operator
-    ///         window). Settle or migrate open jobs on the old market before scheduling updateMarket.
+    ///         window). Settle or migrate open jobs, and wait until every staker has left, before scheduling updateMarket.
     ///         If officialMarket was unset (not possible after this constructor) or this timelock is not staking
     ///         admin, the revoke is skipped rather than reverting the switch.
     function updateMarket(address newMarket) external {
@@ -120,6 +131,10 @@ contract SuperionGovernanceTimelock is TimelockController {
         } catch { revert InvalidOfficialMarket(newMarket); }
         try n.hasRole(DEFAULT_ADMIN_ROLE, address(this)) returns (bool ok) { if (!ok) revert InvalidOfficialMarket(newMarket); }
         catch { revert InvalidOfficialMarket(newMarket); }
+        // F1: existing stSUPER (locked or unlocked) must not become slashable by a market the stakers did not have
+        // when they deposited. Checked on the staking both markets agree on, before any role change.
+        uint256 staked = IStakingAccess(st).totalSupply();
+        if (staked != 0) revert UpdateMarketWhileStaked(staked);
         emit OfficialMarketUpdated(old, newMarket);
         officialMarket = newMarket;
         // M7: drop OPERATOR_ROLE from the previous official market atomically (after the switch so H6 does

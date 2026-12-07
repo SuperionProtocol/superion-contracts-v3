@@ -1,0 +1,37 @@
+{
+  "stakingV3": {
+    "address": "0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112#code"
+  },
+  "seatModule": {
+    "address": "0x807601401f04f5D332C5e026397c80D82B492A95",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0x807601401f04f5D332C5e026397c80D82B492A95#code"
+  },
+  "feeDistributor": {
+    "address": "0xc8F0F44466610A14E406420A5A63E31517603ACf",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0xc8F0F44466610A14E406420A5A63E31517603ACf#code"
+  },
+  "governanceTimelock": {
+    "address": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1#code"
+  },
+  "marketplaceV3": {
+    "address": "0x06743Ac8B5318735e67eb256B62057e9dcD67AF6",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0x06743Ac8B5318735e67eb256B62057e9dcD67AF6#code"
+  },
+  "drawEngine": {
+    "address": "0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321#code"
+  },
+  "missionTerms": {
+    "address": "0x2f045A2F049e83225e953ccc404dAE941C865f4E",
+    "basescan": true,
+    "link": "https://sepolia.basescan.org/address/0x2f045A2F049e83225e953ccc404dAE941C865f4E#code"
+  }
+}

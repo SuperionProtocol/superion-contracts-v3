@@ -1,0 +1,335 @@
+{
+  "version": "3.7-main-9dd5c20-2026-12-07",
+  "sourceCommit": "9dd5c200f9b10d492006299c5cd1629df19403bf",
+  "dryRun": false,
+  "network": "baseSepolia",
+  "chainId": 84532,
+  "deployedAt": "2026-12-07T12:48:34.664Z",
+  "deployer": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+  "superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+  "usdcToken": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "contracts": {
+    "testnetSafe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "stakingV3": "0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112",
+    "seatModule": "0x807601401f04f5D332C5e026397c80D82B492A95",
+    "feeDistributor": "0xc8F0F44466610A14E406420A5A63E31517603ACf",
+    "governanceTimelock": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "marketplaceV3": "0x06743Ac8B5318735e67eb256B62057e9dcD67AF6",
+    "drawEngine": "0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321",
+    "missionTerms": "0x2f045A2F049e83225e953ccc404dAE941C865f4E"
+  },
+  "txs": {
+    "deploy_stakingV3": "0x6e11081847cc355f3b55fc82eaabe0d158ca156504c4f1bb58bdcd2c545e25c7",
+    "deploy_seatModule": "0xe359f7959ac4cb217bdd9abd64961817bd77dca4c01fe91fae6f2e072a33fbf3",
+    "deploy_feeDistributor": "0xc57995f52fa5de4f338cfdb899a3b9bf30287677b8809ba3ec80562931a10c79",
+    "deploy_governanceTimelock": "0xe1b94e68e514b35776f750da9e3eee880a941582deff834563c2fbd512434cb9",
+    "deploy_marketplaceV3": "0x1ae8a36e42a7e19bfee885a0f909633ca315af29cbef69d8f02598ff3d231770",
+    "staking_setQueueRecipient_timelock": "0x3d1c05e1c758ed6451e33159040f3f8da6a97021247734470c6bfb897a98a341",
+    "staking_grant_OPERATOR_market": "0x0e9ac32d39241036a38bf0842e03ac583cfbcbcbc42c53ec843687060c000789",
+    "staking_grant_ADMIN_timelock": "0x9b78ee273f56059709aa6d63a2bb9f2f1515f1de988209f42e8d2ea36b958c5c",
+    "staking_renounce_ADMIN_deployer": "0x4bfaba7b226731f538b20758cc027efaf0e2aa40a65ad3b6401fdd1dd66b4909",
+    "replay_approve": "0x6303f2d06d037b087c15af044b7971a4d7bdc8b2348d6cb2e71f82e0fed2d10b",
+    "replay_1_depositRewards_zeroSupply": "0xcb41fe15c3aa430bae97b382ee035ca3281965bdc37a9e57454f5716b81e958f",
+    "replay_2_stake_1wei": "0xa5363b301395b31dab1d45e12488529f3d9a033e8105e93b4a136858ad9f5e11",
+    "replay_3_depositRewards_1wei": "0xbf0e89be3790d220ab55b8c4c90a9d1ce20f793e5314550ba11bc5cd836f6ea5",
+    "replay_4_claimRewards": "0x7e284338a8fff4e361da79b9ae583f8f02a91ea524c9470cb57f25e0ec242d45",
+    "replay_5_requestUnstake_1wei": "0x00bcf19e11752a9c81fbd6b2d3b0b0575c342a20a7881b90ccd8d84433e24a17"
+  },
+  "blocks": {
+    "deploy_stakingV3": 68629232,
+    "deploy_seatModule": 68629238,
+    "deploy_feeDistributor": 68629240,
+    "deploy_governanceTimelock": 68629246,
+    "deploy_marketplaceV3": 68629253,
+    "staking_setQueueRecipient_timelock": 68629260,
+    "staking_grant_OPERATOR_market": 68629266,
+    "staking_grant_ADMIN_timelock": 68629267,
+    "staking_renounce_ADMIN_deployer": 68629269,
+    "replay_approve": 68629278,
+    "replay_1_depositRewards_zeroSupply": 68629279,
+    "replay_2_stake_1wei": 68629281,
+    "replay_3_depositRewards_1wei": 68629287,
+    "replay_4_claimRewards": 68629622,
+    "replay_5_requestUnstake_1wei": 68629628
+  },
+  "constructorArgs": {
+    "stakingV3": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      60
+    ],
+    "seatModule": [],
+    "feeDistributor": [
+      "0x06743Ac8B5318735e67eb256B62057e9dcD67AF6",
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112"
+    ],
+    "governanceTimelock": [
+      "172800",
+      [
+        "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+      ],
+      [
+        "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6"
+      ],
+      "0x0000000000000000000000000000000000000000",
+      "0x06743Ac8B5318735e67eb256B62057e9dcD67AF6"
+    ],
+    "marketplaceV3": [
+      "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+      "0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112",
+      "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      {
+        "feeBps": 1000,
+        "burnShareBps": 500,
+        "treasuryShareBps": 5000,
+        "challengePeriod": 180,
+        "voteCommitWindow": 1200,
+        "voteRevealWindow": 150,
+        "appealWindow": 120,
+        "arbitrationWindow": 3600,
+        "committeeSize": 3,
+        "appealCommitteeSize": 5,
+        "providerStakeBps": 2000,
+        "slashVerifierBps": 1000,
+        "slashChallengerBps": 1000,
+        "bondBps": 1000,
+        "penaltyBps": 500,
+        "voteFeeBps": 300,
+        "appealBondMultBps": 20000,
+        "maxJobStakeBps": 5000,
+        "minVerifierStake": "1000000000000000000000",
+        "minBond": "25000000000000000000",
+        "maxBond": "100000000000000000000000",
+        "minPenalty": "100000000000000000000",
+        "maxPenalty": "1000000000000000000000",
+        "minVoteFee": "10000000000000000000",
+        "maxVoteFee": "5000000000000000000000",
+        "verifierShareBps": 2500,
+        "responseWindow": 600,
+        "noRevealPenaltyBps": 1000
+      },
+      {
+        "coordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+        "subscriptionId": "55276630812469173447966174712859720565982661279887671969696340416538469381342",
+        "keyHash": "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
+        "confirmations": 3,
+        "callbackGasLimit": 2500000,
+        "nativePayment": true
+      },
+      "0xc8F0F44466610A14E406420A5A63E31517603ACf",
+      "0x807601401f04f5D332C5e026397c80D82B492A95"
+    ]
+  },
+  "vrf": {
+    "coordinator": "0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE",
+    "keyHash": "0x9e1344a1247c8a1785d0a4681a27152bffdb43666ae5bf7d14d24a5efd44bf71",
+    "confirmations": 3,
+    "callbackGasLimit": 2500000,
+    "nativePayment": true,
+    "subscriptionId": "55276630812469173447966174712859720565982661279887671969696340416538469381342",
+    "reusedSubscription": true,
+    "subscriptionState": {
+      "nativeBalance": "0.003",
+      "owner": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "consumers": [
+        "0xe9Eec80F220b843da3613dCa3991b444E306A3aA"
+      ],
+      "newEngineIsConsumer": false
+    }
+  },
+  "params": {
+    "feeBps": "1000",
+    "burnShareBps": "500",
+    "treasuryShareBps": "5000",
+    "challengePeriod": "180",
+    "voteCommitWindow": "1200",
+    "voteRevealWindow": "150",
+    "appealWindow": "120",
+    "arbitrationWindow": "3600",
+    "committeeSize": "3",
+    "appealCommitteeSize": "5",
+    "providerStakeBps": "2000",
+    "slashVerifierBps": "1000",
+    "slashChallengerBps": "1000",
+    "bondBps": "1000",
+    "penaltyBps": "500",
+    "voteFeeBps": "300",
+    "appealBondMultBps": "20000",
+    "maxJobStakeBps": "5000",
+    "minVerifierStake": "1000000000000000000000",
+    "minBond": "25000000000000000000",
+    "maxBond": "100000000000000000000000",
+    "minPenalty": "100000000000000000000",
+    "maxPenalty": "1000000000000000000000",
+    "minVoteFee": "10000000000000000000",
+    "maxVoteFee": "5000000000000000000000",
+    "verifierShareBps": "2500",
+    "responseWindow": "600",
+    "noRevealPenaltyBps": "1000"
+  },
+  "deployerEthBefore": "0.037134203654418874",
+  "readBack": {
+    "feeBps": "1000",
+    "treasuryShareBps": "5000",
+    "verifierShareBps": "2500",
+    "burnShareBps": "500",
+    "providerStakeBps": "2000",
+    "fd_market": "0x06743Ac8B5318735e67eb256B62057e9dcD67AF6",
+    "fd_superToken": "0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4",
+    "fd_staking": "0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112",
+    "fd_epochLength": "604800",
+    "fd_claimWindow": "12",
+    "fd_inactivityEpochs": "4",
+    "fd_router": "0x0000000000000000000000000000000000000000",
+    "fd_keeper": "0x0000000000000000000000000000000000000000",
+    "market_treasury": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "market_fallbackTreasury": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "market_feeDistributor": "0xc8F0F44466610A14E406420A5A63E31517603ACf",
+    "timelock_minDelay": "172800",
+    "timelock_safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "staking_queueRecipient": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "market_responseWindowParam": "600",
+    "market_voteCommitWindowParam": "1200",
+    "market_seatModule": "0x807601401f04f5D332C5e026397c80D82B492A95"
+  },
+  "roles": [
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xE60322A5543C2bAD26115053B586d9679F4A939f",
+      "label": "deployer",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": true
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": true
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+      "label": "testnetSafe",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "label": "timelock",
+      "has": true
+    },
+    {
+      "contract": "market",
+      "role": "PAUSER",
+      "account": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "market",
+      "role": "ARBITER",
+      "account": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "staking",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "label": "timelock",
+      "has": true
+    },
+    {
+      "contract": "staking",
+      "role": "OPERATOR",
+      "account": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "label": "timelock",
+      "has": false
+    },
+    {
+      "contract": "timelock",
+      "role": "DEFAULT_ADMIN",
+      "account": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+      "label": "timelock",
+      "has": true
+    }
+  ],
+  "deployerEthAfter": "0.037020758589680395",
+  "replay": {
+    "timelockReceived": "1000000000000000000",
+    "queuedAfter": "0",
+    "attackerClaimedWei": "1",
+    "attackerNetWei": "0",
+    "totalSupplyEnd": "0"
+  }
+}

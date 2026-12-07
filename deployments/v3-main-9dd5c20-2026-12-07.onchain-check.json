@@ -1,0 +1,63 @@
+{
+  "checkedAt": "2026-12-07T12:51:26.897Z",
+  "block": 68630091,
+  "code": {
+    "testnetSafe": true,
+    "stakingV3": true,
+    "seatModule": true,
+    "feeDistributor": true,
+    "governanceTimelock": true,
+    "marketplaceV3": true,
+    "drawEngine": true,
+    "missionTerms": true
+  },
+  "timelock": {
+    "officialMarket": "0x06743Ac8B5318735e67eb256B62057e9dcD67AF6",
+    "safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "minDelay": "172800",
+    "protected_ADMIN_self": true,
+    "protected_OPERATOR_market": true,
+    "protected_ADMIN_safe": false,
+    "safe_PROPOSER": true,
+    "safe_EXECUTOR": true,
+    "safe_CANCELLER": true,
+    "self_ADMIN": true,
+    "deployer_ADMIN": false,
+    "deployer_PROPOSER": false
+  },
+  "staking": {
+    "queueRecipient": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "totalSupply": "0",
+    "market_OPERATOR": true,
+    "timelock_ADMIN": true,
+    "deployer_ADMIN": false,
+    "deployer_OPERATOR": false
+  },
+  "market": {
+    "usdc": {
+      "allowed": false,
+      "maxBudget": "0",
+      "superPerUnit": "0"
+    },
+    "treasury": "0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1",
+    "seatModule": "0x807601401f04f5D332C5e026397c80D82B492A95",
+    "feeDistributor": "0xc8F0F44466610A14E406420A5A63E31517603ACf",
+    "drawEngine": "0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321",
+    "terms": "0x2f045A2F049e83225e953ccc404dAE941C865f4E",
+    "paused": false,
+    "timelock_ADMIN": true,
+    "safe_PAUSER": true,
+    "safe_ARBITER": true,
+    "deployer_ADMIN": false,
+    "deployer_PAUSER": false,
+    "deployer_ARBITER": false
+  },
+  "vrf": {
+    "owner": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "nativeBalance": "0.003",
+    "consumers": [
+      "0xe9Eec80F220b843da3613dCa3991b444E306A3aA"
+    ]
+  },
+  "allChecksOk": true
+}

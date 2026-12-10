@@ -19,17 +19,54 @@ The previous snapshot of this repository (3 November 2026, earlier V3 design wit
 unchanged under the tag [`audit-v3-snapshot-1`](https://github.com/SuperionProtocol/superion-contracts-v3/tree/audit-v3-snapshot-1).
 See [`CHANGELOG.md`](CHANGELOG.md) for what changed since then.
 
-## Current Base Sepolia deployment — hardened V3 F1+F2 (3 December 2026)
+## Current Base Sepolia deployment — V3 main (7 December 2026)
 
 > **NOT AUDITED. Base Sepolia TESTNET only (chain id 84532). No V3 contract is deployed on Base mainnet.**
 
-**Active freeze for external review:** hardened V3 of **3 December 2026** (commit [`a622955`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a622955632bc94d962a8d377e408a8a7d51ea9c0)).
+**Active deployment:** V3 main of **7 December 2026**, source commit [`9dd5c20`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/9dd5c200f9b10d492006299c5cd1629df19403bf).
+It redeploys the 3 December hardened stack (F1, F2, and the earlier freeze protections) together with the F-02 changes recorded in [`CHANGELOG.md`](CHANGELOG.md): a slash that removes a verifier notifies the fee module, and a later `exitVerifier` that only unlocks leftover bond keeps that suspension.
+
+[`CHANGELOG.md`](CHANGELOG.md) records **464 passing, 0 failing** for this source. The seven contracts below were deployed on Base Sepolia on 7 December 2026 (`deployedAt` `2026-12-07T12:48:34.664Z`) by `0xE60322A5543C2bAD26115053B586d9679F4A939f` and are verified on Basescan ([`deployments/verify-args-main-2026-12-07/result.json`](deployments/verify-args-main-2026-12-07/result.json)). The deploy reuses the Chainlink VRF v2.5 subscription from the 3 December stack. At deployment the subscription owner was the testnet Safe. Earlier testnet deployments, including the 3 December stack, remain on-chain as history.
+
+| Contract | Source | Address | Block |
+|---|---|---|---|
+| SuperionJobMarketplaceV3 | `contracts/v3/SuperionJobMarketplaceV3.sol` | [`0x06743Ac8B5318735e67eb256B62057e9dcD67AF6`](https://sepolia.basescan.org/address/0x06743Ac8B5318735e67eb256B62057e9dcD67AF6#code) | 68629253 |
+| SuperionMarketV3Seats (delegatecall module) | `contracts/v3/SuperionMarketV3Seats.sol` | [`0x807601401f04f5D332C5e026397c80D82B492A95`](https://sepolia.basescan.org/address/0x807601401f04f5D332C5e026397c80D82B492A95#code) | 68629238 |
+| SuperionStakingV2 (V3 stack instance) | `contracts/v2/SuperionStakingV2.sol` | [`0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112`](https://sepolia.basescan.org/address/0x9CC1401f7F59670cB8ce2Fc15655530dc12d9112#code) | 68629232 |
+| SuperionFeeDistributor | `contracts/fees/SuperionFeeDistributor.sol` | [`0xc8F0F44466610A14E406420A5A63E31517603ACf`](https://sepolia.basescan.org/address/0xc8F0F44466610A14E406420A5A63E31517603ACf#code) | 68629240 |
+| SuperionGovernanceTimelock (48 h) | `contracts/governance/SuperionGovernanceTimelock.sol` | [`0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1`](https://sepolia.basescan.org/address/0xBD2BdAbDf79bfCe853908a88a9bDfF38585E2CE1#code) | 68629246 |
+| FrozenVrfDraw (created by the market) | `contracts/vrf/FrozenVrfDraw.sol` | [`0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321`](https://sepolia.basescan.org/address/0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321#code) | 68629253 |
+| MissionTerms (created by the market) | `contracts/terms/MissionTerms.sol` | [`0x2f045A2F049e83225e953ccc404dAE941C865f4E`](https://sepolia.basescan.org/address/0x2f045A2F049e83225e953ccc404dAE941C865f4E#code) | 68629253 |
+
+FrozenVrfDraw and MissionTerms are created by the market in the marketplace deployment, so their block is `deploy_marketplaceV3` (68629253).
+SUPER (testnet) `0xf5a6F83CE27692A247C3B2d1b7e0a3C3234300b4`, Circle test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Chainlink VRF v2.5 coordinator `0x5C210eF41CD1a72de73bF76eC39637bB0d3d7BEE`.
+
+On-chain state checked read-only after deployment ([`deployments/v3-main-9dd5c20-2026-12-07.onchain-check.json`](deployments/v3-main-9dd5c20-2026-12-07.onchain-check.json), block 68630091):
+- market admin and treasury = the timelock; market `PAUSER_ROLE` / `ARBITER_ROLE` = testnet Safe `0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6`;
+- staking admin = timelock, staking operator = market, staking `queueRecipient` = timelock;
+- timelock `officialMarket` = market, min delay 172 800 s, proposer / executor / canceller = testnet Safe;
+  `isProtectedRoleRevocation` is true for (DEFAULT_ADMIN_ROLE, timelock) and (OPERATOR_ROLE, market);
+- the deployer holds no role on any contract;
+- the post-deployment check recorded test USDC with `allowed` false and max budget 0. On 9 December 2026 the testnet Safe enabled it on this market through the 48-hour timelock ([`0x3022f713…`](https://sepolia.basescan.org/tx/0x3022f713e460a91586f9fdb217a7c3eefc908779130ec412722d20a44608f7cd), block 69516005). The executed `setPaymentToken` matches [`deployments/safe-v3-main-2026-12-07/calldata-record.json`](deployments/safe-v3-main-2026-12-07/calldata-record.json) (same salt and `setPaymentToken` calldata): Circle test USDC, allowed, maximum 3,000 USDC per job, 1 USDC = 1 SUPER;
+- in that check the VRF subscription owner was the testnet Safe and its only consumer was the 3 December draw engine `0xe9Eec80F220b843da3613dCa3991b444E306A3aA`. On 10 December 2026 the testnet Safe removed that consumer ([`0xa881c63f…`](https://sepolia.basescan.org/tx/0xa881c63fe352d071aa8762d1f434d16f7d1dcef50169cb9e42870c1539662318), block 69915508). The subscription now lists only this deployment's FrozenVrfDraw `0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321`.
+
+Deployment record: [`deployments/v3-main-9dd5c20-2026-12-07.baseSepolia.json`](deployments/v3-main-9dd5c20-2026-12-07.baseSepolia.json),
+script `scripts/sepolia/deploy-v3-main-9dd5c20-2026-12-07-sepolia.cjs` (includes an on-chain replay of the
+zero-supply reward-capture attack: attacker net gain 0). [`CHANGELOG.md`](CHANGELOG.md) records marketplace runtime bytecode **24,031 bytes** for this source (EIP-170 margin 545).
+The sections below describe earlier testnet deployments, kept for history.
+
+## Previous Base Sepolia deployment — hardened V3 F1+F2 (3 December 2026)
+
+> Historical. Superseded by the 7 December 2026 redeploy above. Sources for that day matched commit [`a622955`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a622955632bc94d962a8d377e408a8a7d51ea9c0) (**459** tests). Contracts remain on-chain but are obsolete for pilots.
+> **NOT AUDITED. Base Sepolia TESTNET only (chain id 84532). No V3 contract is deployed on Base mainnet.**
+
+Hardened V3 of **3 December 2026** (commit [`a622955`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a622955632bc94d962a8d377e408a8a7d51ea9c0)).
 Builds on the 2 December hardened stack (C1, H3, H6, M1 `renounceRole`, M7, H2 + 1 December freeze protections) and adds:
 
 - **F1** — `SuperionGovernanceTimelock.updateMarket` reverts `UpdateMarketWhileStaked` while any stSUPER remains (`totalSupply() > 0`), so a Safe cannot swap the market operator and slash staked SUPER.
 - **F2** — round-0 `emergencyRelease` after 30 days of silent jury/arbiter now pays the provider (normal finalize path) instead of refunding the creator.
 
-Test suite at that commit: **459 passing, 0 failing** (`npx hardhat test`). The seven contracts below were deployed and verified on Base Sepolia on 3 December 2026. Earlier testnet deployments (including the 2 December stack) are historical only and are superseded by this freeze.
+Test suite at that commit: **459 passing, 0 failing** (`npx hardhat test`). The seven contracts below were deployed and verified on Base Sepolia on 3 December 2026. That redeploy superseded the earlier testnet deployments, including the 2 December stack.
 
 | Contract | Source | Address | Block |
 |---|---|---|---|
@@ -50,9 +87,9 @@ On-chain state checked read-only after deployment ([`deployments/v3-hardened-f1f
 - timelock `officialMarket` = market, min delay 172 800 s, proposer / executor / canceller = testnet Safe;
   `isProtectedRoleRevocation` is true for (DEFAULT_ADMIN_ROLE, timelock) and (OPERATOR_ROLE, market);
 - the deployer holds no role on any contract;
-- test USDC is **not yet enabled** on this market: `setPaymentToken` must be scheduled by the testnet Safe through the
+- the post-deployment check recorded test USDC with `allowed` false on this market. Enabling it was left to the testnet Safe through the
   48-hour timelock (unsigned Safe Transaction Builder files in [`deployments/safe-v3-f1f2-2026-12-03/`](deployments/safe-v3-f1f2-2026-12-03/)).
-  The VRF subscription ownership transfer to the testnet Safe is pending its acceptance (file 1 in the same folder).
+  In that same check the VRF subscription was still owned by the deployer; file 1 in that folder requested the transfer to the testnet Safe.
 
 Deployment record: [`deployments/v3-hardened-f1f2-a622955-2026-12-03.baseSepolia.json`](deployments/v3-hardened-f1f2-a622955-2026-12-03.baseSepolia.json),
 script `scripts/sepolia/deploy-v3-hardened-f1f2-a622955-2026-12-03-sepolia.cjs` (includes an on-chain replay of the
@@ -128,8 +165,8 @@ fulfilled within the draw window while the VRF subscription held a very small na
 ## USDC payment market (v3.2-usdc, Base Sepolia testnet)
 
 This section describes the earlier 21–25 November 2026 testnet market, kept for history. It is **superseded** by the
-hardened V3 F1+F2 freeze of 3 December 2026 (see "Current Base Sepolia deployment" above). The sources in this repository
-are now those of that 3 December freeze (USDC-enabled, hardened, F1+F2), not the 25 November snapshot.
+7 December 2026 redeploy (see "Current Base Sepolia deployment" above). The sources in this repository
+are those of commit `9dd5c20` (F1+F2, F-02, and the `exitVerifier` follow-up), which replaced the 25 November snapshot.
 
 The November USDC-enabled market is deployed on Base Sepolia as `MarketplaceV3` at
 [`0x51B8E5813442EbA9668d713c10527De45a1Cbe79`](https://sepolia.basescan.org/address/0x51B8E5813442EbA9668d713c10527De45a1Cbe79#code)
@@ -189,8 +226,8 @@ staking `0x0D62…6f99`, timelock `0x2Ea0…bf1E`, draw engine `0x0ecE…7541`, 
 
 - solc **0.8.24**, `viaIR: true`, `evmVersion: cancun`
 - Optimizer **runs = 1** for the market, FrozenVrfDraw, MissionTerms, timelock, guard and CodeMissionSuites
-  (hardened V3 F1+F2 of 3 December: market runtime 23,925 bytes, under the EIP-170 limit of 24,576; the earlier November
-  USDC market was 24,411 bytes and the SUPER-only market was 23,543 bytes); runs = 200 for other files
+  (current sources, commit `9dd5c20`: market runtime 24,031 bytes, under the EIP-170 limit of 24,576, margin 545, as recorded in `CHANGELOG.md`;
+  the 3 December F1+F2 market was 23,925 bytes; the earlier November USDC market was 24,411 bytes and the SUPER-only market was 23,543 bytes); runs = 200 for other files
 - `SuperionToken.sol`: optimizer disabled, `evmVersion: paris`, no viaIR (original verified settings)
 - `CertificateRegistry.sol`: runs = 200, viaIR, cancun (`certificates/hardhat.config.cjs`)
 
@@ -204,17 +241,18 @@ Requires Node.js 18+ (tested with Node 24) and Python 3 (to fetch pinned test de
 ```bash
 npm ci
 npm run prepare-deps     # Safe 1.4.1 artifacts + Chainlink 1.5.0 sources from npm, SRI/SHA-256 verified
-npx hardhat test         # expected: 459 passing, 0 failing (hardened V3 F1+F2 of 3 December 2026, sources = a622955)
+npx hardhat test         # expected: 464 passing, 0 failing (V3 main of 7 December 2026, sources = 9dd5c20; count recorded in CHANGELOG.md)
 
 cd certificates
 npm ci
 npx hardhat test         # expected: 30 passing
 ```
 
-The V3 stack suite at the **active freeze** (3 December 2026, commit `a622955`) is **459 passing, 0 failing**.
+The V3 stack suite for the **current sources** (commit `9dd5c20`) is **464 passing, 0 failing**, the count [`CHANGELOG.md`](CHANGELOG.md) records for F-02.
+The 3 December F1+F2 sources (commit `a622955`) were **459 passing, 0 failing**.
 The CertificateRegistry is a separate Hardhat project; its 30 tests were last run on 11 November 2026 and the
 `certificates/` project is unchanged. An earlier published snapshot (25 November 2026, USDC market sources) reported
-351 V3-stack tests + 30 certificate tests = **381**; that figure is superseded and is not the current freeze.
+351 V3-stack tests + 30 certificate tests = **381**; that figure is superseded by the 464-test suite above.
 Some test files are labelled `RISK` / reproduction: they pass when they reproduce a documented, still-open design
 question (see `CHANGELOG.md`), not because the risk is absent. The VRF used in tests is a local mock with **no**
 cryptographic proof verification; only the Base Sepolia deployment uses the real Chainlink coordinator.
@@ -223,12 +261,12 @@ cryptographic proof verification; only the Base Sepolia deployment uses the real
 
 - **Not audited.** Internal tests only.
 - **Testnet-short windows** (challenge 180 s, commit/reveal 150 s, appeal 120 s, arbitration 1 h). Mainnet values are only a proposal.
-- The Chainlink VRF subscription is still owned by the deployer account; a transfer to the testnet Safe has been
-  requested and awaits acceptance by the Safe.
+- The Chainlink VRF v2.5 subscription used by the current stack is owned by the testnet Safe. On 10 December 2026 the
+  3 December draw engine was removed from it; the subscription lists only the 7 December FrozenVrfDraw (see the current deployment section).
 - The 48 h timelock delays and publishes governance changes; it does not prevent a bad proposal from being executed.
 - The committee draw skips at most 40 busy verifiers; if almost all verifiers are busy, the dispute goes to Safe arbitration.
-- The earlier November USDC market had a small EIP-170 margin (165 bytes at 24,411 bytes). The active 2 December
-  hardened market is 23,925 bytes (651 bytes of margin).
+- The earlier November USDC market had a small EIP-170 margin (165 bytes at 24,411 bytes). [`CHANGELOG.md`](CHANGELOG.md)
+  records 24,031 bytes for the current sources (commit `9dd5c20`, margin 545). The 3 December F1+F2 market was 23,925 bytes (margin 651).
 
 ## License
 

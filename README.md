@@ -2,6 +2,8 @@
 
 > **Status: NOT AUDITED. Base Sepolia TESTNET only (chain id 84532). No mainnet deployment of V3.**
 > Do not use these contracts with real funds.
+>
+> **14 December 2026 audit fixes are not on the deployment below.** They are source-only until a new Base Sepolia deploy. The 7 December contracts are unchanged. See [`CHANGELOG.md`](CHANGELOG.md) (section "14 December"). The redeploy parameter set is `MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29` (`noRevealPenaltyBps` and `noCommitPenaltyBps` both 10000). Do not point that deploy at the addresses in the table below, and do not reuse the 7 December deploy script.
 > The Base mainnet V2.1 contracts are **not** to be used for pilots; pilots run only on this Base Sepolia V3 stack
 > until an audited mainnet deployment exists.
 

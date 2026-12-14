@@ -37,7 +37,8 @@ const MARKETPLACE_V3_PARAMS_TESTNET = {
   // (voteCommitWindow). Il faut donc voteCommitWindow > responseWindow ; recommandé : >= 2 x responseWindow
   // (ex. 4 h pour 2 h, 1 h pour 10 min). Avec 150 s ci-dessus, le remplacement ne se déclenche jamais.
   responseWindow: 7200,
-  noRevealPenaltyBps: 1000,    // PENALITE-NON-REVELATION-2026-11-29 : engagé mais pas révélé = 10 % de la pénalité de la mission (max 25 %)
+  noRevealPenaltyBps: 1000,    // fixture historique : 10 % (le plafond est maintenant 100 % ; la proposition mainnet met 10000)
+  noCommitPenaltyBps: 0,       // LIVENESS-2026-12-14 : 0 = un juré tiré qui n'engage pas n'est pas pénalisé (fixture historique). 10000 = pénalité de service entière.
 };
 
 // FREEZE-2026-12-01 : partage des frais de référence = décision de Mensur du 26 novembre 2026 (la plus récente ;
@@ -79,6 +80,9 @@ const MARKETPLACE_V3_PARAMS_MAINNET_PROPOSAL = {
   maxPenalty: S(10000),
   minVoteFee: S(50),
   maxVoteFee: S(10000),
+  // LIVENESS-2026-12-14: withholding a reveal, and never committing, each cost the full duty penalty.
+  noRevealPenaltyBps: 10000,
+  noCommitPenaltyBps: 10000,
 };
 
 // Décisions de Mensur du 26 novembre 2026 (COPIE LOCALE, testnet seulement) :
@@ -97,6 +101,12 @@ const MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29 = {
   ...MARKETPLACE_V3_PARAMS_FEES_2026_11_26,
   responseWindow: 600,
   voteCommitWindow: 1200,
+  // LIVENESS-2026-12-14: a new testnet deploy uses the full duty penalty for a withheld reveal and for a
+  // selected juror who never commits. The 7 Dec 2026 deployment was constructed with 1000 / (field absent)
+  // and is not changed by this constant. scripts/sepolia/deploy-v3-main-9dd5c20-2026-12-07-sepolia.cjs still
+  // pins noRevealPenaltyBps === 1000 and will refuse to run; do not reuse it for the redeploy.
+  noRevealPenaltyBps: 10000,
+  noCommitPenaltyBps: 10000,
 };
 
 const PARAM_ORDER = Object.keys(MARKETPLACE_V3_PARAMS_TESTNET);

@@ -87,10 +87,11 @@ describe('Timely filing despite verifier shortage: actual official Safe, unchang
   const reversed=result!==original;
   if(result){
    const providerExpected=S('960')+(reversed?S('200'):0n);expect((await f.token.balanceOf(f.provider.address))-before.provider).to.equal(providerExpected);
-   expect(before.supply-await f.token.totalSupply()).to.equal(S(reversed?'10':'210'));expect((await f.token.balanceOf(f.treasury.address))-before.treasury).to.equal(S('25'));
+   // G-2: the appeal jury was never seated, so the 200 appeal bond is returned, not burned. Uphold and overturn both burn only the fee (10).
+   expect(before.supply-await f.token.totalSupply()).to.equal(S('10'));expect((await f.token.balanceOf(f.treasury.address))-before.treasury).to.equal(S('25'));
   }else{
    expect((await f.token.balanceOf(f.creator.address))-before.creator).to.equal(S('1000')+(reversed?S('200'):0n));expect((await f.token.balanceOf(f.challenger.address))-before.challenger).to.equal(S('191'));
-   expect(before.supply-await f.token.totalSupply()).to.equal(S(reversed?'819':'1019'));expect(before.providerStake-await f.staking.balanceOf(f.provider.address)).to.equal(S('1000'));
+   expect(before.supply-await f.token.totalSupply()).to.equal(S('819'));expect(before.providerStake-await f.staking.balanceOf(f.provider.address)).to.equal(S('1000'));
   }
   await noRepeat(f,s.id,result,tx);for(const a of s.c0){await f.market.connect(await ethers.getSigner(a)).exitVerifier();expect(await f.staking.lockedStake(a)).to.equal(0n);}
  });

@@ -2,6 +2,36 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3-local — 14 December — four audit fixes (NOT DEPLOYED)
+
+Nothing was deployed. No mainnet address was touched. The 7 December 2026 Base Sepolia deployment is unchanged. **Applying these fixes needs a new testnet deploy** of the market, the seats module, MissionTerms (created by the market), and the fee distributor. Do not reuse `scripts/sepolia/deploy-v3-main-9dd5c20-2026-12-07-sepolia.cjs`: it still requires `noRevealPenaltyBps === 1000` and will refuse to run. The parameter set for that redeploy is `MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29` in `scripts/v3/config.cjs` (now `noRevealPenaltyBps` 10000 and `noCommitPenaltyBps` 10000). The historical fixture `MARKETPLACE_V3_PARAMS_TESTNET` stays at 1000 / 0 so the older suites keep their numbers.
+
+1. **Jury liveness** (`MissionTerms`, `SuperionJobMarketplaceV3._processRound` / `_settle`, `SuperionMarketV3Seats.emergencyRelease`, `SuperionFeeDistributor.suspendForMissedDuty`).
+   - `noRevealPenaltyBps` may now be 0..10000 (was capped at 2500). 10000 is the full duty penalty. The timelock sets it with `terms.setParams`, the same admin path as every other mission rule. The mainnet proposal and the full testnet set use 10000.
+   - New `noCommitPenaltyBps` (same range) charges a selected juror who never commits. 0 is off (the historical fixture). 10000 is the full duty penalty. If that slash leaves them registered, `suspendForMissedDuty` blocks fee-pool check-in for `inactivityEpochs`. If it drops the bond under the minimum, the existing removal path notifies the fee module (F-02).
+   - Round-0 `emergencyRelease` charges those same two penalties. **F2 is unchanged:** the provider is still paid, the provider stake is still unlocked, the creator is still not refunded, and revealing jurors still receive the vote fee. A missing jury is not a refund.
+   - A dispute with no majority still goes to the Safe, and anyone can `emergencyRelease` after 30 days of active time. It cannot sit open forever. Withholding or skipping the commit is no longer free.
+   - A juror who was replaced before the commit deadline is still not penalized (they are off the committee).
+
+2. **assignJob squatting** (`SuperionMarketV3Seats.assignJob`, `releaseUndelivered`, `reclaimExpired`). The bodies moved to the seats module so the market stays under EIP-170.
+   - `assignJob` reverts `JobTooLarge` when the job's SUPER value is above the **live** verifier-stake cap.
+   - `ASSIGN_GRACE` is 1 day. Until then the creator cannot cancel an assignment that has no delivery (the provider has that long to submit). After it, `releaseUndelivered(jobId, true)` refunds the creator and `releaseUndelivered(jobId, false)` reopens the job. Both forfeit the provider's locked stake (slashed and burned).
+   - `reclaimExpired` (after the job deadline) also forfeits that stake. Waiting for the deadline does not give it back.
+   - Trade-off: a client can forfeit a provider who has not submitted once the grace has passed, including on a job whose deadline is longer than one day. Submitting the result (status `Completed`) closes that path. The alternative, leaving the escrow frozen for up to 365 days, is the bug this closes.
+
+3. **Stake cap and failed appeals** (`SuperionJobMarketplaceV3._openDraw`, `_settle`).
+   - The cap is checked again at `assignJob`. An appeal whose job is above the live cap does not seat a jury: the draw is failed on purpose.
+   - If the appeal committee is empty at settlement (draw failed, or the cap check above), the appeal bond is returned to the appellant. A seated appeal round that has no winning votes still forfeits the remainder, as before.
+   - The appeal-timeout path still pays the round-0 outcome (the provider, when that outcome was valid). Only the bond that could not buy a jury comes back.
+
+4. **Time-weighted verifier fees** (`SuperionFeeDistributor.checkIn`).
+   - A check-in in the first half of the epoch records the full bond. That keeps a check-in a few seconds after the epoch opens equal to the bond, which is what the existing fee tests measure.
+   - A check-in in the second half records `bond * secondsLeft / epochSpan`. A last-block check-in is about `bond / span`, not a full share of the pool.
+   - Checking in again keeps the larger weight, so a later call cannot erase an earlier one.
+   - Trade-off: someone who checks in just before the midpoint still receives a full bond-weight. They have to be registered for half the epoch (3.5 days at the default 7-day length), which is the capital cost the last-block snipe did not pay.
+
+Bytecode (EIP-170 limit 24,576), this source: market 24,357 (margin 219; the 7 December deployment was 24,031, margin 545), seats 15,094 (margin 9,482), fee distributor 10,495, MissionTerms 6,238. All deployable.
+
 ## v3-local — 3 December — residual exit after a slash keeps the original suspension (LOCAL ONLY)
 
 Nothing deployed. No mainnet. Not audited.

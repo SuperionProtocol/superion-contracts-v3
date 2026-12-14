@@ -191,7 +191,7 @@ describe("FREEZE-2026-12-01 B. Arbiter safety exit (30 days of active time in Ph
     return { id, c };
   }
 
-  it("ROUND 0 (no majority): before 30 days -> TooEarly; after -> delivered work is paid, challenger bond forfeited, jurors not penalized", async function () {
+  it("ROUND 0 (no majority): before 30 days -> TooEarly; after -> provider is paid (F2) and a withheld reveal pays the configured penalty", async function () {
     const f = await loadFixture(fx3);
     const { id, c } = await noMajorityArbitration(f);
     const since = await f.market.arbitrationSince(id);
@@ -206,7 +206,10 @@ describe("FREEZE-2026-12-01 B. Arbiter safety exit (30 days of active time in Ph
     await time.setNextBlockTimestamp(since + 30n * DAY + 1n);
     // F2: 1 000 SUPER job, 5 % fee. Two revealing jurors take their vote fee from the bond; the remainder goes to the
     // provider, not the challenger. Creator is not refunded. Fee split stays 25 treasury + 15 stakers + 10 burn.
+    // LIVENESS-2026-12-14: the juror who committed and did not reveal pays noRevealPenaltyBps (here 10 %) of the
+    // duty penalty. That slash is burned on top of the fee burn. The provider's stake is still unlocked, not slashed.
     const payout = S(950), fee = S(50), bondLeft = d.bond - 2n * d.voteFee;
+    const nr = (d.penalty * 1000n) / 10000n;
     await expect(f.market.connect(f.outsider).emergencyRelease(id))
       .to.emit(f.market, "ArbiterTimedOut").withArgs(id, 0, false)
       .and.to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, payout, fee, S(10), S(15))
@@ -221,8 +224,8 @@ describe("FREEZE-2026-12-01 B. Arbiter safety exit (30 days of active time in Ph
     expect((await bal(c[1])) - b0.v1).to.equal(d.voteFee);
     expect((await bal(c[2])) - b0.v2).to.equal(0n);
     expect((await bal(f.treasury)) - b0.treasury).to.equal(S(25));
-    expect(b0.supply - (await f.token.totalSupply())).to.equal(S(10));
-    expect((await f.market.verifiers(c[2])).bond).to.equal(b0.bond2); // commit-without-reveal NOT penalized
+    expect(b0.supply - (await f.token.totalSupply())).to.equal(S(10) + nr);
+    expect((await f.market.verifiers(c[2])).bond).to.equal(b0.bond2 - nr); // withheld reveal pays the configured penalty
     for (const v of c) { const i = await f.market.verifiers(v); expect(i.duties).to.equal(0n); expect(i.reserved).to.equal(0n); }
     expect(b0.locked - (await f.staking.lockedStake(f.provider.address))).to.equal(j.lockedStake); // provider stake unlocked, not slashed
     expect(b0.mkt - (await bal(f.market.target))).to.equal(S(1000) + d.bond); // escrow fully released
@@ -328,7 +331,7 @@ describe("FREEZE-2026-12-01 C. Pull fallback: a Circle-blacklisted address never
     await expect(f.market.connect(f.provider).withdraw(f.usdc.target)).to.be.revertedWithCustomError(f.market, "NothingToWithdraw");
   });
 
-  it("BLACKLISTED CREATOR: cancelJob and reclaimExpired complete (refund credited), provider stake is unlocked", async function () {
+  it("BLACKLISTED CREATOR: cancelJob and reclaimExpired complete (refund credited), provider lock is cleared", async function () {
     const f = await loadFixture(fxFees);
     const id1 = await f.market.nextJobId();
     await f.market.connect(f.creator).createJobWithToken(f.usdc.target, U(300), 3600, "ipfs://a");

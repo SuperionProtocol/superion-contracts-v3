@@ -6,9 +6,11 @@
 //    one who already sat on this job, never a party; the absent one is NOT slashed and only loses that dispute's fee;
 //  - a verifier who votes against the majority that an APPEAL jury overturns is still slashed (unchanged);
 //  - NO-REVEAL-PENALTY (29 Nov, Mensur): a juror who COMMITS but never REVEALS loses a SMALL share of the duty penalty
-//    (noRevealPenaltyBps, default 10 %, max 25 %). The missed reveal itself does not suspend fee-pool check-in.
+//    (noRevealPenaltyBps, historical fixture 10 %, cap 100 % since 2026-12-14). The missed reveal itself does not
+//    suspend fee-pool check-in unless the slash also removes the verifier.
 //    If that slash drops the bond under the minimum stake, the verifier is removed and that removal notifies
-//    the fee module (F-02). A pure no-show (no commit) loses nothing.
+//    the fee module (F-02). This historical fixture leaves noCommitPenaltyBps at 0, so a pure no-show loses nothing.
+//    The mainnet proposal and MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29 set it to 10000 (full duty penalty).
 const {expect}=require('chai');const {loadFixture}=require('@nomicfoundation/hardhat-network-helpers');
 const H=require('../helpers/filing-shortage-fixture.cjs');const {ethers,P,S,time}=H;const {oracle}=require('../helpers/legacy-vrf-fixture.cjs');
 const {artifacts}=require('hardhat');const fs=require('fs');const evidence=[];
@@ -145,14 +147,17 @@ describe('ABSENT VERIFIER 2026-11-29: no penalty for a no-show, random replaceme
   evidence.push({case:'no-show-vs-no-reveal',noShowPenalty:0n,noRevealPenalty:S('10'),offWhenZero:true});
  });
 
- it('NO-REVEAL PENALTY parameter: default 10 % (1000 bps) of the duty penalty, max 25 %, bound per mission, admin only',async()=>{
-  const f=await loadFixture(fxt);expect(P.noRevealPenaltyBps).to.equal(1000);expect(await f.terms.MAX_NO_REVEAL_BPS()).to.equal(2500n);
-  await expect(f.terms.setParams({...PR,noRevealPenaltyBps:2501})).to.be.revertedWithCustomError(f.terms,'InvalidParams');
+ it('NO-REVEAL PENALTY parameter: historical fixture 10 % (1000 bps); cap is the full duty penalty (10000); bound per mission; admin only',async()=>{
+  const f=await loadFixture(fxt);expect(P.noRevealPenaltyBps).to.equal(1000);expect(P.noCommitPenaltyBps).to.equal(0);
+  expect(await f.terms.MAX_NO_REVEAL_BPS()).to.equal(10000n);
+  await expect(f.terms.setParams({...PR,noRevealPenaltyBps:10001})).to.be.revertedWithCustomError(f.terms,'InvalidParams');
+  await expect(f.terms.setParams({...PR,noCommitPenaltyBps:10001})).to.be.revertedWithCustomError(f.terms,'InvalidParams');
   await expect(f.terms.connect(f.outsider).setParams({...PR,noRevealPenaltyBps:500})).to.be.revertedWithCustomError(f.terms,'AccessControlUnauthorizedAccount');
-  const id=await H.completed(f);expect(await f.terms.noRevealPenaltyBps(id)).to.equal(1000n);
-  await f.terms.setParams({...PR,noRevealPenaltyBps:2500});expect(await f.terms.noRevealPenaltyBps(id)).to.equal(1000n); // existing mission keeps its rule
-  const id2=await H.completed(f);expect(await f.terms.noRevealPenaltyBps(id2)).to.equal(2500n);
-  await f.terms.setParams({...PR,noRevealPenaltyBps:0});
+  const id=await H.completed(f);expect(await f.terms.noRevealPenaltyBps(id)).to.equal(1000n);expect(await f.terms.noCommitPenaltyBps(id)).to.equal(0n);
+  await f.terms.setParams({...PR,noRevealPenaltyBps:10000,noCommitPenaltyBps:10000});
+  expect(await f.terms.noRevealPenaltyBps(id)).to.equal(1000n); // existing mission keeps its rule
+  const id2=await H.completed(f);expect(await f.terms.noRevealPenaltyBps(id2)).to.equal(10000n);expect(await f.terms.noCommitPenaltyBps(id2)).to.equal(10000n);
+  await f.terms.setParams({...PR,noRevealPenaltyBps:0,noCommitPenaltyBps:0});
  });
 
  it('NO-REVEAL PENALTY in the APPEAL round too, and never stacked: an overturned round-0 voter (revealed) gets the full penalty, an appeal juror who committed without revealing gets only the small one',async()=>{

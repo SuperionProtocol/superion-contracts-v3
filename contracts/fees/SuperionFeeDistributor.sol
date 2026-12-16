@@ -45,12 +45,16 @@ interface IBuybackRouter {
  *  pools of an epoch can only change while it is the CURRENT epoch; claims only for PAST epochs. Hence the
  *  denominator of a past epoch is final, and the sum of floor(pool * w / total) never exceeds the pool.
  *
- *  Verifier activity: a verifier must check in during the epoch (weight = current bond, must be registered
- *  and not suspended). Missing a reveal does not suspend anyone and does not touch this pool
- *  (ABSENT-VERIFIER-2026-11-29): a pure no-show is not penalized, and a commit without a reveal only pays
- *  the marketplace's small no-reveal penalty. The marketplace reports a verifier here only when that
+ *  Verifier activity (LIVENESS-2026-12-14, time-weighted check-in): a verifier must check in during the
+ *  epoch and be registered and not suspended. Weight is the full bond when the check-in is in the first
+ *  half of that epoch (so a check-in a few seconds after the boundary still matches the bond, and an
+ *  early check-in is not diluted by the timestamp). A check-in in the second half is
+ *  `bond * timeRemaining / epochSpan`. A last-block check-in is about `bond / span`, not a full share.
+ *  Checking in again keeps the larger weight, so a later call cannot wipe an earlier one.
+ *  The marketplace calls `suspendForMissedDuty` for a selected juror who never commits and is still
+ *  registered after the duty penalty (LIVENESS-2026-12-14). It calls `onVerifierInactive` only when that
  *  verifier leaves the registry — a voluntary exit, or an automatic removal once a slash drops the bond
- *  under the minimum stake. The report sets the current-epoch weight to 0 and refuses check-in for
+ *  under the minimum stake. That report sets the current-epoch weight to 0 and refuses check-in for
  *  `inactivityEpochs` more epochs.
  *  Claim requires being registered in the marketplace AT CLAIM TIME (someone who left gets nothing).
  */
@@ -187,7 +191,7 @@ contract SuperionFeeDistributor is ReentrancyGuard {
 
     /// @notice Called by the marketplace when a verifier leaves the registry: voluntary `exitVerifier`, or
     ///         automatic removal after a slash drops the bond under the minimum stake. A missed reveal is not
-    ///         reported. Never reverts for the market. Current-epoch weight -> 0 and no check-in before
+    ///         reported here. Never reverts for the market. Current-epoch weight -> 0 and no check-in before
     ///         epoch e + 1 + inactivityEpochs (so "exit, keep the capital elsewhere, come back to claim" does not pay).
     function onVerifierInactive(address v) external onlyMarket {
         uint256 e = _advance();
@@ -198,17 +202,43 @@ contract SuperionFeeDistributor is ReentrancyGuard {
         emit VerifierSuspended(v, e, until);
     }
 
+    /// @notice LIVENESS-2026-12-14: a selected juror who never committed, and who is still registered after
+    ///         the duty penalty (the bond stayed at or above the minimum). Does not zero an already recorded
+    ///         weight for this epoch. Refuses check-in until epoch e + 1 + inactivityEpochs.
+    function suspendForMissedDuty(address v) external onlyMarket {
+        uint256 e = _advance();
+        uint256 until = e + 1 + inactivityEpochs;
+        if (suspendedUntil[v] >= until) return;
+        suspendedUntil[v] = until;
+        emit VerifierSuspended(v, e, until);
+    }
+
     // ------------------------------------------------------------------ verifiers
+    /// @notice Time-weighted epoch weight. First half of the epoch: the full bond. Second half:
+    ///         `bond * secondsLeft / epochSpan`. A repeat call keeps the larger of the two weights.
     function checkIn() external nonReentrant returns (uint256 weight) {
         uint256 e = _advance();
         if (suspendedUntil[msg.sender] > e) revert NotAllowed();
         (uint256 bond,, uint32 idx,) = IFeeMarket(market).verifiers(msg.sender);
         if (idx == 0 || bond == 0) revert NotAllowed();
+        uint256 start = epochStart[e];
+        uint256 end = currentEnd;
+        uint256 span = end > start ? end - start : 1;
+        uint256 elapsed = block.timestamp > start ? block.timestamp - start : 0;
+        if (elapsed * 2 <= span) weight = bond;
+        else {
+            uint256 remain = end > block.timestamp ? end - block.timestamp : 0;
+            weight = (bond * remain) / span;
+        }
         uint256 old = checkedIn[e][msg.sender];
-        checkedIn[e][msg.sender] = bond;
-        verifierWeight[e] = verifierWeight[e] - old + bond;
-        emit CheckedIn(msg.sender, e, bond);
-        return bond;
+        if (weight > old) {
+            checkedIn[e][msg.sender] = weight;
+            verifierWeight[e] = verifierWeight[e] - old + weight;
+        } else {
+            weight = old;
+        }
+        emit CheckedIn(msg.sender, e, weight);
+        return weight;
     }
 
     function verifierClaimable(address token, uint256 e, address v) public view returns (uint256) {

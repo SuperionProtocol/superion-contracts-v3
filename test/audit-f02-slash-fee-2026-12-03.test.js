@@ -380,7 +380,7 @@ describe("F-02: slash below minimum stake notifies FeeDistributor (LOCAL)", func
     const runtime = (art.deployedBytecode.length - 2) / 2;
     const deployed = await ethers.provider.getCode(await f.market.getAddress());
     expect((deployed.length - 2) / 2).to.equal(runtime);
-    expect(runtime).to.equal(24031); // was 23,925 before the onVerifierInactive call
-    expect(EIP170 - runtime).to.equal(545);
+    expect(runtime).to.equal(24357); // 14 Dec 2026 audit fixes; 7 Dec deployment was 24,031 (margin 545)
+    expect(EIP170 - runtime).to.equal(219);
   });
 });

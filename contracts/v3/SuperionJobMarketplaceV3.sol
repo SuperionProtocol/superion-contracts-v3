@@ -23,10 +23,10 @@ import {SuperionFeeDistributor} from "../fees/SuperionFeeDistributor.sol";
  *      approved policy: arbitral appeal reversal never penalizes the former round-0 majority;
  *   5. equal per-vote fee to every revealing verifier, whatever the verdict; treasury share of fees (hard cap);
  *   6. bond / penalty / vote fee = bps of job value with min/max floors;
- *   7. revealed minority votes are not slashed; one appeal round (bigger committee, bigger bond)
- *      ABSENT-VERIFIER-2026-11-29: a juror who does not vote is NOT slashed any more (it only loses the vote fee);
- *      a juror who has not committed within the mission's responseWindow can be replaced (replaceAbsent + seatReplacement);
- *      slashes the original majority if overturned by the appeal jury (not by Safe);
+ *   7. revealed minority votes are not slashed; one appeal round (bigger committee, bigger bond).
+ *      A juror who has not committed within responseWindow can be replaced. A commit with no reveal pays
+ *      noRevealPenaltyBps of the duty penalty (0..100 %). A selected juror who never commits pays
+ *      noCommitPenaltyBps (0 = off). The appeal jury, not the Safe, slashes an overturned majority.
  *   8. job value capped relative to total registered verifier stake.
  */
 contract SuperionJobMarketplaceV3 is MarketV3Base {
@@ -218,17 +218,10 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         if (paymentToken != address(superToken)) emit JobPaymentTokenSet(jobId, paymentToken);
     }
 
-    function assignJob(uint256 jobId) external nonReentrant whenNotPaused {
-        Job storage j = jobs[jobId];
-        if (j.status != Status.Open || block.timestamp >= j.deadline) revert InvalidState();
-        if (msg.sender == j.creator) revert NotAllowed();
-        uint256 lockAmt = terms.providerLock(jobId, jobSuperBudget[jobId]);
-        j.provider = msg.sender;
-        j.lockedStake = lockAmt;
-        j.status = Status.Assigned;
-        if (lockAmt > 0) staking.lock(msg.sender, lockAmt);
-        emit JobAssigned(jobId, msg.sender, lockAmt);
-    }
+    /// ASSIGN-GRIEF-2026-12-14: body in the seats module (EIP-170). Same ABI. Also refuses a job that is now
+    /// above the live verifier-stake cap, and records `assignedAt` for the acceptance window.
+    /// whenNotPaused stays here so the pause error is raised by this contract (same selector the other entry points use).
+    function assignJob(uint256) external whenNotPaused { _delegateSeats(); }
 
     function submitResult(uint256 jobId, string calldata resultURI) external {
         Job storage j = jobs[jobId];
@@ -264,13 +257,15 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         emit JobCancelled(jobId);
     }
 
-    function reclaimExpired(uint256 jobId) external nonReentrant whenNotPaused {
-        Job storage j = jobs[jobId];
-        if (msg.sender != j.creator) revert NotAllowed();
-        if (j.status != Status.Assigned || block.timestamp <= j.deadline) revert InvalidState();
-        _unlockProvider(j);
-        _refundCreator(jobId, j);
-    }
+    /// ASSIGN-GRIEF-2026-12-14: body in the seats module. After the deadline a missing delivery refunds the
+    /// creator and forfeits the provider's locked stake (it is no longer returned).
+    function reclaimExpired(uint256) external whenNotPaused { _delegateSeats(); }
+
+    /// @notice Creator ends an assignment that has not been delivered, once ASSIGN_GRACE (1 day, seats module)
+    ///         has passed since assignJob. `refund` true: escrow back to the creator. false: job is Open again.
+    ///         Either way the provider's locked stake is forfeited. A submitted result is not touched
+    ///         (status is no longer Assigned).
+    function releaseUndelivered(uint256, bool) external whenNotPaused { _delegateSeats(); }
 
     // ------------------------------------------------------------------ challenge & committee draw
     /// @param seedCommit any non-zero salt chosen by the challenger (kept for interface compatibility;
@@ -325,6 +320,9 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         (uint256 w, uint8 k, uint32 cw, uint32 rw, uint256 minStake) = terms.drawRule(jobId, d.round);
         _protectedDeadline[jobId] = _activeTimestamp() + w;
         (address[] memory list, uint256[] memory weights, uint256 count,) = _eligible(jobId, d.challenger, d.round == 1, minStake, d.penalty);
+        // G-2: an appeal whose job is now above the live stake cap is not seated. The draw fails; settlement
+        // returns the appeal bond (the appellant did not cause the shortage).
+        if (d.round == 1 && jobSuperBudget[jobId] > maxJobBudget()) count = 0;
         drawEngine.open(jobId,d.round,list,weights,count,k,cw,rw,d.penalty); // holds d.penalty on each candidate if the request is sent
     }
 
@@ -519,9 +517,11 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
 
     // ------------------------------------------------------------------ settlement internals
     /// Pays the equal vote fee to every revealer of `round` out of `pot`.
-    /// ABSENT-VERIFIER-2026-11-29: non-revealers are no longer penalized (no slash, no fee-pool exclusion); they only
-    /// get no fee. VerifierAbsent is emitted so repeated no-shows stay publicly visible.
-    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty, uint256 noReveal, address bt)
+    /// LIVENESS-2026-12-14: memberVote 2 (committed, never revealed) pays `noReveal` of the duty penalty.
+    /// memberVote 1 (selected, never committed) pays `noCommit` and, if still registered, is suspended from
+    /// the fee pool. Both amounts are 0 when governance set that bps to 0. A replaced juror is not in the
+    /// committee. VerifierAbsent is still emitted. If the slash removes the verifier, _penalize notifies (F-02).
+    function _processRound(uint256 jobId, uint256 round, uint256 pot, uint256 fee, uint256 penalty, uint256 noReveal, uint256 noCommit, address bt)
         internal returns (uint256 potLeft, uint256 toBurn)
     {
         address[] storage committee = _committees[jobId][round];
@@ -540,10 +540,11 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
                 }
             } else {
                 emit VerifierAbsent(jobId, v);
-                // NO-REVEAL-PENALTY-2026-11-29: committed (2) but never revealed => small penalty.
-                // The missed reveal itself does not suspend. If the slash removes the verifier, _penalize notifies (F-02).
-                // A pure no-show (1: never committed) is never penalized.
                 if (mv == 2) toBurn += _penalize(jobId, v, noReveal);
+                else if (mv == 1) {
+                    toBurn += _penalize(jobId, v, noCommit);
+                    if (noCommit > 0 && verifiers[v].indexPlus1 != 0) feeDistributor.suspendForMissedDuty(v);
+                }
             }
         }
     }
@@ -574,22 +575,23 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         uint256 tokBurn;  // bond token (SUPER or payment token) that would otherwise be burned
         address bt = _bondToken(jobId);
 
-        uint256 nr = (d.penalty * terms.noRevealPenaltyBps(jobId)) / BPS; // NO-REVEAL-PENALTY-2026-11-29
-        (uint256 bondLeft, uint256 nrBurn) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty, nr, bt);
+        uint256 nr = (d.penalty * terms.noRevealPenaltyBps(jobId)) / BPS; // NO-REVEAL-PENALTY, cap 100 % since 2026-12-14
+        uint256 nc = (d.penalty * terms.noCommitPenaltyBps(jobId)) / BPS;
+        (uint256 bondLeft, uint256 nrBurn) = _processRound(jobId, 0, d.bond, d.voteFee, d.penalty, nr, nc, bt);
         toBurn = nrBurn;
         uint256 feesFromBond = d.bond - bondLeft;
         d.bond = 0;
 
         uint256 appealLeft;
         if (dr == 1) {
-            (appealLeft, nrBurn) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty, nr, bt);
+            (appealLeft, nrBurn) = _processRound(jobId, 1, d.appealBond, d.voteFee, d.penalty, nr, nc, bt);
             toBurn += nrBurn;
             d.appealBond = 0;
             if (providerValid != d.outcomeValid) {
                 // Approved policy: only an actual appeal-jury reversal penalizes the
                 // former majority. An arbitral reversal exempts those votes.
-                // ABSENT-VERIFIER-2026-11-29: no-shows are never penalized; commit-without-reveal only gets the small
-                // NO-REVEAL penalty in _processRound (at most one penalty per duty: an overturned voter revealed).
+                // LIVENESS-2026-12-14: a withheld reveal and a never-committed seat are already charged in
+                // _processRound (at most one penalty per duty: an overturned voter revealed, so is not in that set).
                 if (!byArbiter) {
                     uint8 wrong = d.outcomeValid ? 3 : 4;
                     address[] storage c0 = _committees[jobId][0];
@@ -603,9 +605,12 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         }
 
         uint256 winners = _countVotes(jobId, dr, win);
-        // upheld appeal: appeal bond remainder rewards the appeal majority (burned if none)
+        // Upheld appeal: remainder rewards the appeal majority. An empty appeal committee means the draw
+        // failed (not enough verifiers, or the job is over the live cap). That is not the appellant's
+        // fault: the bond comes back. A seated round with no winner still forfeits the remainder.
         if (appealLeft > 0) {
             if (winners > 0) tokBurn += _payWinners(jobId, 1, win, appealLeft, winners, bt);
+            else if (_committees[jobId][1].length == 0) _send(bt, d.appellant, appealLeft);
             else tokBurn += appealLeft;
         }
 

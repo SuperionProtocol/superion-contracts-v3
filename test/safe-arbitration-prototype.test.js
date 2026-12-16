@@ -197,7 +197,8 @@ describe('Actual SafeL2 1.4.1 + APPROVED arbitral reversal exemption (LOCAL ONLY
   for(let i=0;i<c0.length;i++)expect((await f.token.balanceOf(c0[i]))-juryBefore[i]).to.equal(fee);
   const slashRest=S('1000')-3n*fee,cShare=slashRest*d.slashChallengerBps/10000n;
   const vShare=c1.length?slashRest*d.slashVerifierBps/10000n:0n;
-  let expectedBurn=(mode==='voting'?0n:appealLeft); // ABSENT-VERIFIER-2026-11-29: appeal non-revealer no longer burned (was d.penalty)
+  // A seated appeal pays appealLeft to jurors. An unseated appeal (draw mode) returns it to the appellant, so neither burns it.
+  let expectedBurn=0n;
   if(original){
    expectedBurn+=S('10');expect((await f.token.balanceOf(f.provider.address))-before.provider).to.equal(S('950')+(c1.length?0n:bondLeft));
    expect((await f.token.balanceOf(f.treasury.address))-before.treasury).to.equal(S('25'));

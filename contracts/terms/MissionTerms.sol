@@ -41,10 +41,13 @@ contract MissionTerms {
         // After it, the seat may be given to a newly drawn verifier (no penalty for the absent one).
         // Also the time a replacement VRF draw has to be fulfilled and seated. Bounds [MIN_RESPONSE, MAX_RESPONSE].
         uint32 responseWindow;
-        // NO-REVEAL-PENALTY-2026-11-29 (Mensur): a juror who COMMITTED but never REVEALED loses this share of the
-        // duty penalty (bps of the dispute's `penalty`, which is already reserved on its stake). 0 = off.
-        // Pure no-shows (no commit) are never penalized. Bounds [0, MAX_NO_REVEAL_BPS].
+        // NO-REVEAL-PENALTY-2026-11-29, raised 2026-12-14: a juror who COMMITTED but never REVEALED loses this
+        // share of the duty penalty (bps of the dispute's `penalty`, already reserved on its stake). 0 = off.
+        // 10000 = the full duty penalty. Governance sets it through setParams (the market admin / timelock).
+        // LIVENESS-2026-12-14: a selected juror who never commits loses `noCommitPenaltyBps` of the same penalty
+        // (0 = off, 10000 = full). The historical test fixture leaves this at 0; the mainnet proposal sets 10000.
         uint16 noRevealPenaltyBps;
+        uint16 noCommitPenaltyBps;
     }
 
     uint256 internal constant BPS = 10_000;
@@ -54,8 +57,10 @@ contract MissionTerms {
     uint256 internal constant MAX_COMMITTEE = 15;
     uint256 internal constant MIN_BOND_FLOOR = 1 ether / 1000;
     uint256 public constant MIN_RESPONSE = 5 minutes; // ABSENT-VERIFIER-2026-11-29: lower bound (VRF delivery + a human reaction)
-    uint256 public constant MAX_RESPONSE = 1 days;
-    uint256 public constant MAX_NO_REVEAL_BPS = 2500; // NO-REVEAL-PENALTY-2026-11-29: at most 25 % of the duty penalty (stays "small")    // ABSENT-VERIFIER-2026-11-29: upper bound (bounds how long replacements can delay a round)
+    uint256 public constant MAX_RESPONSE = 1 days; // ABSENT-VERIFIER-2026-11-29: upper bound (how long a replacement may extend a round)
+    /// LIVENESS-2026-12-14: up to 100 % of the duty penalty. Was 2500 (25 %). A withheld reveal can now cost
+    /// as much as an overturned vote. 0 is still allowed (off). The timelock sets the live value via setParams.
+    uint256 public constant MAX_NO_REVEAL_BPS = 10_000;
 
     address public immutable market;
     Params[] private _versions;
@@ -157,6 +162,9 @@ contract MissionTerms {
     /// NO-REVEAL-PENALTY-2026-11-29: the mission's bound commit-without-reveal penalty share (bps of the duty penalty).
     function noRevealPenaltyBps(uint256 jobId) external view returns (uint256) { return _job(jobId).noRevealPenaltyBps; }
 
+    /// LIVENESS-2026-12-14: the mission's bound penalty share for a selected juror who never commits.
+    function noCommitPenaltyBps(uint256 jobId) external view returns (uint256) { return _job(jobId).noCommitPenaltyBps; }
+
     /// Same arithmetic as the previous in-marketplace disputeAmounts.
     function amounts(uint256 budget, Params memory p) public pure returns (uint256 bond, uint256 penalty, uint256 voteFee) {
         voteFee = _clamp((budget * p.voteFeeBps) / BPS, p.minVoteFee, p.maxVoteFee);
@@ -207,6 +215,7 @@ contract MissionTerms {
         if (p.minVoteFee > p.maxVoteFee) revert InvalidParams();
         if (p.responseWindow < MIN_RESPONSE || p.responseWindow > MAX_RESPONSE) revert InvalidParams();
         if (p.noRevealPenaltyBps > MAX_NO_REVEAL_BPS) revert InvalidParams();
+        if (p.noCommitPenaltyBps > MAX_NO_REVEAL_BPS) revert InvalidParams();
         _versions.push(p);
         emit ParamsUpdated(_versions.length - 1, p);
     }

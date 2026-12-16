@@ -6,8 +6,12 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {MarketV3Base, IStakingV3} from "./MarketV3Base.sol";
 import {FrozenVrfDraw} from "../vrf/FrozenVrfDraw.sol";
 import {MissionTerms} from "../terms/MissionTerms.sol";
+import {ISuperToken} from "../v2/ISuperToken.sol";
 
-interface IFeeHook { function onVerifierInactive(address v) external; }
+interface IFeeHook {
+    function onVerifierInactive(address v) external;
+    function suspendForMissedDuty(address v) external;
+}
 
 interface IFeeSplit {
     function distribute(uint256 jobId, address token, uint256 fee, address treasury) external returns (uint256 burned, uint256 toStakers);
@@ -62,6 +66,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     uint64 internal lastUnpause;
     mapping(address => mapping(address => uint256)) internal pendingWithdrawals;
     mapping(uint256 => uint256) internal arbitrationSince;
+    mapping(uint256 => uint64) internal assignedAt; // ASSIGN-GRIEF-2026-12-14 (same slot as the market)
 
     address private immutable _self;
     /// Identity constant checked by the market constructor.
@@ -76,6 +81,8 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     uint256 public constant MAX_SUPER_PER_UNIT = 1e24;
     bytes32 internal constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
     uint256 internal constant BPS = 10_000;
+    /// ASSIGN-GRIEF-2026-12-14: after this long with no delivery, the creator may end the assignment.
+    uint256 public constant ASSIGN_GRACE = 1 days;
 
     // Same signatures as the market's events/errors (identical topics/selectors; logged/reverted at the market address).
     event CommitteeSelected(uint256 indexed jobId, address[] committee, uint256 voteCommitDeadline, uint256 voteRevealDeadline);
@@ -87,6 +94,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     error TooEarly();
     error TooLate();
     error NotEnoughVerifiers();
+    error JobTooLarge();
     error ReplacementLimit();
     error EnforcedPause(); // same selector as OpenZeppelin Pausable
     error ExpectedPause(); // same selector as OpenZeppelin Pausable
@@ -105,6 +113,12 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     event VerifierFeePaid(uint256 indexed jobId, address indexed verifier, uint256 amount);
     event VerifierAbsent(uint256 indexed jobId, address indexed verifier);
     event JobFinalized(uint256 indexed jobId, address indexed provider, uint256 payout, uint256 fee, uint256 burned, uint256 toStakers);
+    event JobAssigned(uint256 indexed jobId, address indexed provider, uint256 lockedStake);
+    event JobRefunded(uint256 indexed jobId, address indexed creator, uint256 amount);
+    event JobReopened(uint256 indexed jobId);
+    event ProviderSlashed(uint256 indexed jobId, address indexed provider, uint256 amount, uint256 burned);
+    event VerifierPenalized(uint256 indexed jobId, address indexed verifier, uint256 amount);
+    event Burned(uint256 amount);
 
     constructor() { _self = address(this); }
     // Under DELEGATECALL address(this) is the market: its immutable links are read from the market itself, so the module
@@ -327,17 +341,88 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         }
     }
 
+    // ------------------------------------------------------------------ ASSIGN-GRIEF-2026-12-14
+    /// @notice Same ABI as the old market assignJob, plus two checks: the job must still be within the live
+    ///         verifier-stake cap, and the assignment time is stored for releaseUndelivered.
+    function assignJob(uint256 jobId) external onlyDelegated nonReentrant whenNotPaused {
+        MarketV3Base.Job storage j = jobs[jobId];
+        if (j.status != MarketV3Base.Status.Open || block.timestamp >= j.deadline) revert InvalidState();
+        if (msg.sender == j.creator) revert NotAllowed();
+        if (__jobSuperBudget[jobId] > _maxJobBudget()) revert JobTooLarge();
+        uint256 lockAmt = _termsC().providerLock(jobId, __jobSuperBudget[jobId]);
+        j.provider = msg.sender;
+        j.lockedStake = lockAmt;
+        j.status = MarketV3Base.Status.Assigned;
+        assignedAt[jobId] = uint64(block.timestamp);
+        if (lockAmt > 0) _stakingC().lock(msg.sender, lockAmt);
+        emit JobAssigned(jobId, msg.sender, lockAmt);
+    }
+
+    /// @notice Deadline passed with no delivery. Creator is refunded. The provider's locked stake is forfeited
+    ///         (burned), so waiting out the deadline is not a way to avoid releaseUndelivered.
+    function reclaimExpired(uint256 jobId) external onlyDelegated nonReentrant whenNotPaused {
+        MarketV3Base.Job storage j = jobs[jobId];
+        if (msg.sender != j.creator) revert NotAllowed();
+        if (j.status != MarketV3Base.Status.Assigned || block.timestamp <= j.deadline) revert InvalidState();
+        _endAssignment(jobId, j, true);
+    }
+
+    /// @notice After ASSIGN_GRACE with no delivery, the creator may take the escrow back (`refund`) or reopen
+    ///         the job. The provider's locked stake is forfeited either way. A result already submitted is
+    ///         Completed, so this does not apply.
+    function releaseUndelivered(uint256 jobId, bool refund) external onlyDelegated nonReentrant whenNotPaused {
+        MarketV3Base.Job storage j = jobs[jobId];
+        if (msg.sender != j.creator) revert NotAllowed();
+        if (j.status != MarketV3Base.Status.Assigned) revert InvalidState();
+        if (block.timestamp < uint256(assignedAt[jobId]) + ASSIGN_GRACE) revert TooEarly();
+        _endAssignment(jobId, j, refund);
+    }
+
+    function _maxJobBudget() internal view returns (uint256) {
+        (, uint256 cap) = _termsC().registryRule();
+        return (__totalVerifierBond * cap) / BPS;
+    }
+
+    /// @dev State first, then slash/burn and the refund transfer. `refund` false reopens the job.
+    function _endAssignment(uint256 jobId, MarketV3Base.Job storage j, bool refund) internal {
+        uint256 amt = j.lockedStake;
+        address provider = j.provider;
+        j.lockedStake = 0;
+        uint256 budget;
+        address creator;
+        if (refund) {
+            budget = j.budget;
+            creator = j.creator;
+            j.budget = 0;
+            j.status = MarketV3Base.Status.Refunded;
+        } else {
+            j.provider = address(0);
+            j.status = MarketV3Base.Status.Open;
+        }
+        if (amt > 0) {
+            _stakingC().slash(provider, amt);
+            emit ProviderSlashed(jobId, provider, amt, amt);
+            ISuperToken(IMarketLinks(address(this)).superToken()).burn(amt);
+            emit Burned(amt);
+        }
+        if (refund) {
+            _send(__jobPaymentToken[jobId], creator, budget);
+            emit JobRefunded(jobId, creator, budget);
+        } else {
+            emit JobReopened(jobId);
+        }
+    }
+
     // ------------------------------------------------------------------ FREEZE-2026-12-01 + F2 (2026-12-03): arbiter safety exit (round 0)
     /// @notice Reached through market.emergencyRelease when the dispute is in round 0 (the market itself settles an
     ///         appeal round with the round-0 jury outcome). ARBITER_TIMEOUT of active time after Phase.Arbitration began
     ///         with no arbiter decision.
-    ///         F2: work was already delivered (the job reached Completed before the challenge). A missing jury and a
-    ///         silent arbiter must not refund the creator and hand the challenge bond back: that made a self-challenge
-    ///         (or a sockpuppet challenge) a free way to keep the work and the budget. The pre-dispute outcome stands:
-    ///         the provider is paid exactly like a normal finalize (budget minus the frozen fee, fee split unchanged),
-    ///         their stake is unlocked and not slashed, revealing jurors are still paid their vote fee from the bond,
-    ///         and the bond remainder is forfeited to the provider. No verifier is penalized. Status -> Finalized.
-    ///         Jury majorities, appeals and an actual arbiter decision are unchanged and still run in the market.
+    ///         F2: work was already delivered. A missing jury and a silent arbiter must not refund the creator.
+    ///         The provider is paid like a normal finalize (budget minus the frozen fee), their stake is unlocked
+    ///         and not slashed, revealing jurors are paid their vote fee, and the bond remainder goes to the provider.
+    ///         LIVENESS-2026-12-14: a juror who committed and did not reveal pays noRevealPenaltyBps of the duty
+    ///         penalty, and a selected juror who never committed pays noCommitPenaltyBps. Those penalties are
+    ///         separate from who gets paid. Status -> Finalized.
     function emergencyRelease(uint256 jobId) external onlyDelegated nonReentrant whenNotPaused {
         MarketV3Base.Job storage j = jobs[jobId];
         MarketV3Base.Dispute storage d = disputes[jobId];
@@ -353,15 +438,38 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         uint256 n = c.length;
         address[] memory paid = new address[](n);
         uint256[] memory amt = new uint256[](n);
+        uint256[] memory penAmt = new uint256[](n);
+        uint256 slashed;
+        uint256 nr;
+        uint256 nc;
+        uint256 minStake;
+        if (n > 0) {
+            (minStake,) = _termsC().registryRule();
+            nr = (penalty * _termsC().noRevealPenaltyBps(jobId)) / BPS;
+            nc = (penalty * _termsC().noCommitPenaltyBps(jobId)) / BPS;
+        }
         for (uint256 i = 0; i < n; ++i) {
             address v = c[i];
             MarketV3Base.VerifierInfo storage info = verifiers[v];
             info.duties -= 1;
-            info.reserved -= penalty; // duty closed; a missing verdict does not slash the juror
-            if (memberVote[jobId][v] >= 3) {
+            info.reserved -= penalty; // duty closed before any penalty (the reserve is the full duty penalty)
+            uint8 mv = memberVote[jobId][v];
+            if (mv >= 3) {
                 uint256 pay = fee < potLeft ? fee : potLeft;
                 potLeft -= pay;
                 paid[i] = v; amt[i] = pay;
+            } else {
+                uint256 pen = mv == 2 ? nr : (mv == 1 ? nc : 0);
+                if (pen > info.bond) pen = info.bond;
+                if (pen > 0) {
+                    info.bond -= pen;
+                    if (info.indexPlus1 != 0) {
+                        __totalVerifierBond -= pen;
+                        if (info.bond < minStake) _removeFromList(v);
+                    }
+                    penAmt[i] = pen;
+                    slashed += pen;
+                }
             }
         }
         uint256 locked = j.lockedStake;
@@ -377,9 +485,21 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         emit ArbiterTimedOut(jobId, 0, false);
         // interactions (after all state changes)
         if (locked > 0) _stakingC().unlock(provider, locked);
+        IFeeHook fdHook = IMarketLinks(address(this)).feeDistributor();
         for (uint256 i = 0; i < n; ++i) {
-            if (paid[i] == address(0)) emit VerifierAbsent(jobId, c[i]);
-            else if (amt[i] > 0) { _send(bt, paid[i], amt[i]); emit VerifierFeePaid(jobId, paid[i], amt[i]); }
+            if (paid[i] == address(0)) {
+                emit VerifierAbsent(jobId, c[i]);
+                if (penAmt[i] > 0) {
+                    _stakingC().slash(c[i], penAmt[i]);
+                    emit VerifierPenalized(jobId, c[i], penAmt[i]);
+                    if (verifiers[c[i]].indexPlus1 == 0) fdHook.onVerifierInactive(c[i]);
+                    else if (memberVote[jobId][c[i]] == 1) fdHook.suspendForMissedDuty(c[i]);
+                }
+            } else if (amt[i] > 0) { _send(bt, paid[i], amt[i]); emit VerifierFeePaid(jobId, paid[i], amt[i]); }
+        }
+        if (slashed > 0) {
+            ISuperToken(IMarketLinks(address(this)).superToken()).burn(slashed);
+            emit Burned(slashed);
         }
         // Same payout as _payProvider: net budget to the provider, whole fee to the distributor.
         _send(pt, provider, payout);

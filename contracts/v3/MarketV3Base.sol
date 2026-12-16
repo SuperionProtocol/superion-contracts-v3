@@ -140,12 +140,17 @@ abstract contract MarketV3Base is AccessControl, ReentrancyGuard, Pausable {
     mapping(address => mapping(address => uint256)) public pendingWithdrawals;
     /// Arbiter safety exit: ACTIVE-clock time the dispute entered Phase.Arbitration (pauses do not count).
     mapping(uint256 => uint256) public arbitrationSince;
+    /// ASSIGN-GRIEF-2026-12-14: unix time the current provider took the job. Written by the seats module.
+    /// Appended at the end so every earlier slot stays put (the seats module mirrors this layout).
+    mapping(uint256 => uint64) internal assignedAt;
 
     event TreasuryUpdated(address indexed treasury);
     event JobCreated(uint256 indexed jobId, address indexed creator, uint256 budget, uint16 feeBps, string jobURI);
     event JobPaymentTokenSet(uint256 indexed jobId, address indexed paymentToken);
     event PaymentTokenUpdated(address indexed token, bool allowed, uint256 maxBudget, uint256 superPerUnit);
     event JobAssigned(uint256 indexed jobId, address indexed provider, uint256 lockedStake);
+    /// ASSIGN-GRIEF-2026-12-14: creator ended an assignment that never delivered, and the job is Open again.
+    event JobReopened(uint256 indexed jobId);
     event JobCompleted(uint256 indexed jobId, string resultURI, uint256 challengeDeadline);
     event JobChallenged(uint256 indexed jobId, address indexed challenger, uint256 bond, bytes32 seedCommit, uint256 entropyBlock);
     // Deprecated ABI event: never emitted by the VRF path.

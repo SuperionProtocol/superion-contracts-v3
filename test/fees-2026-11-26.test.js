@@ -5,6 +5,7 @@ const { expect } = require("chai");
 const { ethers, network } = require("hardhat");
 const { loadFixture, time, mine } = require("@nomicfoundation/hardhat-network-helpers");
 const { legacyFactory, legacyDraw } = require("../helpers/legacy-vrf-fixture.cjs");
+const { underCoverage } = require("../helpers/under-coverage.cjs");
 const { MARKETPLACE_V3_PARAMS_FEES_2026_11_26: PF } = require("../scripts/v3/config.cjs");
 const fs = require("fs");
 
@@ -116,7 +117,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       const sz = (n) => ethers.getContractFactory(n).then((cf) => (cf.bytecode.length - 2) / 2);
       const art = require("../artifacts/contracts/v3/SuperionJobMarketplaceV3.sol/SuperionJobMarketplaceV3.json");
       const runtime = (art.deployedBytecode.length - 2) / 2, init = (art.bytecode.length - 2) / 2;
-      expect(runtime).to.be.at.most(24576); expect(init).to.be.at.most(49152);
+      if (!underCoverage()) { expect(runtime).to.be.at.most(24576); expect(init).to.be.at.most(49152); }
       evidence.push({ case: "A1 sizes", marketRuntime: runtime, marketInitcode: init, feeModuleInitcode: await sz("SuperionFeeDistributor") });
     });
 

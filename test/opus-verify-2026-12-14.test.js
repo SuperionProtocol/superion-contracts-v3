@@ -5,6 +5,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time, mine, setBalance } = require("@nomicfoundation/hardhat-network-helpers");
 const { legacyFactory, legacyDraw } = require("../helpers/legacy-vrf-fixture.cjs");
+const { underCoverage } = require("../helpers/under-coverage.cjs");
 const { MARKETPLACE_V3_PARAMS_FEES_2026_11_26: PF } = require("../scripts/v3/config.cjs");
 const S = (x) => ethers.parseEther(String(x));
 const U = (x) => ethers.parseUnits(String(x), 6);
@@ -200,6 +201,7 @@ describe("OPUS-VERIFY 2026-12-14: reproductions of the Opus static-review findin
   });
 
   it("I-3: deployed bytecode size of the market vs EIP-170 (24576 bytes)", async function () {
+    if (underCoverage()) this.skip(); // instrumentation pushes the runtime past 24,576; the uninstrumented check is I-3
     const art = await artifacts.readArtifact("SuperionJobMarketplaceV3");
     const size = (art.deployedBytecode.length - 2) / 2;
     console.log("      SuperionJobMarketplaceV3 deployed bytecode:", size, "bytes; margin", 24576 - size);

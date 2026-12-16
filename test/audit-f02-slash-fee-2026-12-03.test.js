@@ -8,6 +8,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time, mine } = require("@nomicfoundation/hardhat-network-helpers");
 const { legacyFactory, legacyDraw } = require("../helpers/legacy-vrf-fixture.cjs");
+const { underCoverage } = require("../helpers/under-coverage.cjs");
 const { MARKETPLACE_V3_PARAMS_FEES_2026_11_26: PF } = require("../scripts/v3/config.cjs");
 
 const S = (x) => ethers.parseEther(String(x));
@@ -380,7 +381,12 @@ describe("F-02: slash below minimum stake notifies FeeDistributor (LOCAL)", func
     const runtime = (art.deployedBytecode.length - 2) / 2;
     const deployed = await ethers.provider.getCode(await f.market.getAddress());
     expect((deployed.length - 2) / 2).to.equal(runtime);
-    expect(runtime).to.equal(24357); // 14 Dec 2026 audit fixes; 7 Dec deployment was 24,031 (margin 545)
-    expect(EIP170 - runtime).to.equal(219);
+    // Instrumentation inflates the runtime (about 24,357 -> 57,017). The absolute EIP-170
+    // check stays in force for `hardhat test`; coverage only checks that the deployed
+    // code still matches the artifact that was just compiled.
+    if (!underCoverage()) {
+      expect(runtime).to.equal(24357); // 14 Dec 2026 audit fixes; 7 Dec deployment was 24,031 (margin 545)
+      expect(EIP170 - runtime).to.equal(219);
+    }
   });
 });

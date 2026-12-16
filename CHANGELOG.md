@@ -2,9 +2,23 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
-## v3-local — 14 December — four audit fixes (NOT DEPLOYED)
+## v3 — 14 December — four audit fixes (Base Sepolia testnet)
 
-Nothing was deployed. No mainnet address was touched. The 7 December 2026 Base Sepolia deployment is unchanged. **Applying these fixes needs a new testnet deploy** of the market, the seats module, MissionTerms (created by the market), and the fee distributor. Do not reuse `scripts/sepolia/deploy-v3-main-9dd5c20-2026-12-07-sepolia.cjs`: it still requires `noRevealPenaltyBps === 1000` and will refuse to run. The parameter set for that redeploy is `MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29` in `scripts/v3/config.cjs` (now `noRevealPenaltyBps` 10000 and `noCommitPenaltyBps` 10000). The historical fixture `MARKETPLACE_V3_PARAMS_TESTNET` stays at 1000 / 0 so the older suites keep their numbers.
+Deployed on **Base Sepolia only** (chain id 84532) on 14 December 2026 from commit [`a2c3113`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a2c31137e963aed7bd4bac90db8954382c9f39f0). **Not audited. No external audit has been done. Nothing on Base mainnet.** The 7 December 2026 Base Sepolia deployment stays on-chain and is no longer the active stack.
+
+`eth_getCode` on `https://sepolia.base.org` (16 December 2026, block 72,591,760) returned code at each address. Runtime size: market 24,357 bytes, MissionTerms 6,238, FrozenVrfDraw 7,311, timelock 8,590, staking 13,046, seats 15,094, fee distributor 10,495.
+
+| Contract | Address |
+|---|---|
+| SuperionJobMarketplaceV3 | [`0x3bF1e0ae8a6fa1B805Bc190881f5ee07E6cf6944`](https://sepolia.basescan.org/address/0x3bF1e0ae8a6fa1B805Bc190881f5ee07E6cf6944#code) |
+| MissionTerms (created by the market) | [`0x34014CF80335bB6b207eFD5eb4925638E45820D5`](https://sepolia.basescan.org/address/0x34014CF80335bB6b207eFD5eb4925638E45820D5#code) |
+| FrozenVrfDraw (created by the market) | [`0x6cC07e623B93Fa51bfD082eFB435fDC8A6903509`](https://sepolia.basescan.org/address/0x6cC07e623B93Fa51bfD082eFB435fDC8A6903509#code) |
+| SuperionGovernanceTimelock (48 h) | [`0x28d694fC03F1bbB6dE87F60F356970B4BC1D0613`](https://sepolia.basescan.org/address/0x28d694fC03F1bbB6dE87F60F356970B4BC1D0613#code) |
+| SuperionStakingV2 (V3 stack instance) | [`0x0843c235E3C13EA77B3C673FeCACe09e62F52dDf`](https://sepolia.basescan.org/address/0x0843c235E3C13EA77B3C673FeCACe09e62F52dDf#code) |
+| SuperionMarketV3Seats (delegatecall module) | [`0x4df20f13C9ACd707bfdC9cA9c6f1c20F943359aB`](https://sepolia.basescan.org/address/0x4df20f13C9ACd707bfdC9cA9c6f1c20F943359aB#code) |
+| SuperionFeeDistributor | [`0x75139663407C40396833FeD1640A1D0571De892C`](https://sepolia.basescan.org/address/0x75139663407C40396833FeD1640A1D0571De892C#code) |
+
+Do not reuse `scripts/sepolia/deploy-v3-main-9dd5c20-2026-12-07-sepolia.cjs`: it still requires `noRevealPenaltyBps === 1000` and will refuse to run. The parameter set for this redeploy is `MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29` in `scripts/v3/config.cjs` (`noRevealPenaltyBps` 10000 and `noCommitPenaltyBps` 10000). The historical fixture `MARKETPLACE_V3_PARAMS_TESTNET` stays at 1000 / 0 so the older suites keep their numbers. Full suite **478 passing, 0 failing**.
 
 1. **Jury liveness** (`MissionTerms`, `SuperionJobMarketplaceV3._processRound` / `_settle`, `SuperionMarketV3Seats.emergencyRelease`, `SuperionFeeDistributor.suspendForMissedDuty`).
    - `noRevealPenaltyBps` may now be 0..10000 (was capped at 2500). 10000 is the full duty penalty. The timelock sets it with `terms.setParams`, the same admin path as every other mission rule. The mainnet proposal and the full testnet set use 10000.

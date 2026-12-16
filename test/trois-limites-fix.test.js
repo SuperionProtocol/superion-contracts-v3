@@ -6,6 +6,7 @@
 const {expect}=require('chai');const {loadFixture}=require('@nomicfoundation/hardhat-network-helpers');
 const H=require('../helpers/filing-shortage-fixture.cjs');const {ethers,P,S,time}=H;const {oracle}=require('../helpers/legacy-vrf-fixture.cjs');
 const {network}=require('hardhat');const fs=require('fs'),evidence=[];
+const {underCoverage}=require('../helpers/under-coverage.cjs');
 const CALLBACK_LIMIT=BigInt(require('../helpers/vrf-config.cjs').BASE_SEPOLIA_PLANNED.callbackGasLimit);
 async function fxt(){const f=await H.fixture();f.engine=await oracle(f.market);f.mock=await ethers.getContractAt('LocalVrfCoordinatorMock',await f.engine.coordinator());f.terms=await ethers.getContractAt('MissionTerms',await f.market.terms());return f;}
 async function bigFxt(){const f=await fxt();f.extra=[];for(let i=0;i<40;i++){const a=ethers.getAddress(ethers.toBeHex(700000+i,20));await network.provider.send('hardhat_impersonateAccount',[a]);await network.provider.send('hardhat_setBalance',[a,'0x56BC75E2D63100000']);const v=await ethers.getSigner(a);await f.token.transfer(a,S('1000'));await f.token.connect(v).approve(await f.staking.getAddress(),S('1000'));await f.staking.connect(v).stake(S('1000'));await f.market.connect(v).registerVerifier();f.extra.push(v);}return f;}
@@ -53,7 +54,7 @@ describe('THREE-LIMITS FIX (LOCAL PROTOTYPE, MOCK VRF, not deployed, not audited
   for(let i=0;i<190;i++){const a=ethers.getAddress(ethers.toBeHex(800000+i,20));await network.provider.send('hardhat_impersonateAccount',[a]);await network.provider.send('hardhat_setBalance',[a,'0x56BC75E2D63100000']);const v=await ethers.getSigner(a);await f.token.transfer(a,S('1000'));await f.token.connect(v).approve(await f.staking.getAddress(),S('1000'));await f.staking.connect(v).stake(S('1000'));await f.market.connect(v).registerVerifier();}
   await f.terms.setParams({...P,committeeSize:13,appealCommitteeSize:15,penaltyBps:10000});const X=await job(f,'1000');await f.terms.setParams({...P,committeeSize:13,appealCommitteeSize:15});await challenge(f,X);
   for(let k=0;k<60;k++){const y=await challenge(f,await job(f,'1'));await fulfill(f,y,BigInt(k)*1000003n+7n);}
-  const sim=await simulate(f,X,99n);const rc=await fulfill(f,X,99n);const st=(await f.engine.status(X,0)).state;expect(rc.gasUsed).to.be.lessThan(CALLBACK_LIMIT*8n/10n);
+  const sim=await simulate(f,X,99n);const rc=await fulfill(f,X,99n);const st=(await f.engine.status(X,0)).state;if(!underCoverage())expect(rc.gasUsed).to.be.lessThan(CALLBACK_LIMIT*8n/10n);
   expect(st).to.equal(sim.picks&&sim.draws<=53?2n:4n);
   evidence.push({case:'fix1-callback-gas-worst',candidates:200,seats:13,maxDraws:53,freeCandidatesAtResult:sim.free,finalState:st===4n?'Failed (skip cap) -> Safe path':'Ready',mockTxGas:rc.gasUsed,plannedLimit:CALLBACK_LIMIT});
  });

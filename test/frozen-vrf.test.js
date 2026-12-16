@@ -2,6 +2,7 @@ const {expect}=require('chai');const {loadFixture}=require('@nomicfoundation/har
 const H=require('../helpers/filing-shortage-fixture.cjs');const {oracle}=require('../helpers/legacy-vrf-fixture.cjs');
 const {ethers,P,S,time,mine,fixture,completed,fileChallenge,fileAppeal,firstVerdict,arbitrate,snapshot}=H;
 const {network}=require('hardhat');const fs=require('fs');const evidence=[];
+const {underCoverage}=require('../helpers/under-coverage.cjs');
 // PAUSE/SATURATION FIX: the callback now selects the jury and holds the selected penalty (same tx as the result),
 // so it is no longer 'lightweight'. Planned limit = documented network maximum; measured worst cases stay < 80 %.
 const CALLBACK_LIMIT=BigInt(require('../helpers/vrf-config.cjs').BASE_SEPOLIA_PLANNED.callbackGasLimit);
@@ -135,7 +136,7 @@ describe('Frozen single VRF2.5 request: LOCAL MOCK ONLY, NO real VRF proof verif
   const f=await loadFixture(fxt);await f.mock.controls(true,false);const {id}=await open(f),held=await snapshot(f,id);await f.mock.controls(false,false);await f.mock.fundSubscription(await f.engine.subscriptionId(),999);await expect(f.market.drawCommittee(id)).to.be.revertedWithCustomError(f.market,'NotEnoughVerifiers');expect(await snapshot(f,id)).to.deep.equal(held);expect((await f.engine.status(id,0)).state).to.equal(4n);
  });
  it('maximum200 candidates / first jury13: snapshot and request fit an explicit16777216gas envelope',async()=>{
-  const f=await loadFixture(maxFxt),id=await completed(f),before=await Promise.all(f.vs.map(v=>f.staking.lockedStake(v.address)));const tx=await f.market.connect(f.challenger).challengeJob(id,ethers.id("max-fixed-gas"),{gasLimit:16777216}),receipt=await tx.wait();expect(receipt.gasUsed).to.be.lessThan(16777216n);const population=await f.engine.population(id,0);expect(population[0].length).to.equal(200);for(let i=0;i<f.vs.length;i++)expect(await f.staking.lockedStake(f.vs[i].address)).to.equal(before[i]);
+  const f=await loadFixture(maxFxt),id=await completed(f),before=await Promise.all(f.vs.map(v=>f.staking.lockedStake(v.address)));const envelope=underCoverage()?60000000:16777216,tx=await f.market.connect(f.challenger).challengeJob(id,ethers.id("max-fixed-gas"),{gasLimit:envelope}),receipt=await tx.wait();if(!underCoverage())expect(receipt.gasUsed).to.be.lessThan(16777216n);const population=await f.engine.population(id,0);expect(population[0].length).to.equal(200);for(let i=0;i<f.vs.length;i++)expect(await f.staking.lockedStake(f.vs[i].address)).to.equal(before[i]);
   const callback=await result(f,id),pred=await prediction(f,id),selection=await rawDraw(f,id);expect(Array.from(await f.market.committeeOf(id))).to.deep.equal(pred.selected);expect(pred.selected.length).to.equal(13);expect(callback.gasUsed).to.be.lessThan(CALLBACK_LIMIT*8n/10n);evidence.push({label:'maximum-200-first13',snapshotAndRequestGas:receipt.gasUsed,callbackTxGas:callback.gasUsed,selectionGas:selection.gasUsed,transactionEnvelope:16777216});
  });
  it('maximum200 population / appeal15:187 fixed disjoint candidates, bounded callback (selection + hold) and separate seating',async()=>{

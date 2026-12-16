@@ -1,4 +1,5 @@
 const {legacyFactory,legacyDraw,fulfillMock,oracle}=require('../helpers/legacy-vrf-fixture.cjs');
+const {underCoverage}=require('../helpers/under-coverage.cjs');
 const {expect}=require("chai");
 const {ethers,artifacts}=require("hardhat");
 const {MARKETPLACE_V3_PARAMS_TESTNET:P}=require("../scripts/v3/config.cjs");
@@ -36,6 +37,6 @@ describe("Size-only parameter validation refactor",function(){
   const {market}=await fixture();const code=await ethers.provider.getCode(await market.getAddress());
   const a=await artifacts.readArtifact("SuperionJobMarketplaceV3");
   expect((code.length-2)/2).to.equal((a.deployedBytecode.length-2)/2);
-  expect((code.length-2)/2).to.be.at.most(24576);
+  if(!underCoverage())expect((code.length-2)/2).to.be.at.most(24576);
  });
 });

@@ -250,6 +250,8 @@ describe("audit-grok-2026-12-14 PoCs", function () {
     await token.configure(market, 0);
     await token.mint(f.creator.address, U(5000));
     await token.connect(f.creator).approve(market, ethers.MaxUint256);
+    await token.mint(f.provider.address, U(5000));
+    await token.connect(f.provider).approve(market, ethers.MaxUint256);
     await f.market.setPaymentToken(await token.getAddress(), true, U(5000), 10n ** 12n);
     await expect(
       f.market.connect(f.creator).createJobWithToken(await token.getAddress(), U(1000), 3600, "constant-fee")
@@ -276,6 +278,6 @@ describe("audit-grok-2026-12-14 PoCs", function () {
     await time.increaseTo((await f.market.effectiveProtectedDeadline(id)) + 1n);
     await expect(f.market.finalizeDispute(id)).to.be.reverted;
     expect((await f.market.jobs(id)).status).to.equal(4n);
-    expect(await token.balanceOf(market)).to.equal(U(1050));
+    expect(await token.balanceOf(market)).to.equal(U(2050)); // 1000 budget + 1000 provider stake (TESTNET 100 %) + 50 of the 100 bond
   });
 });

@@ -42,6 +42,8 @@ abstract contract MarketV3Base is AccessControl, ReentrancyGuard, Pausable {
         uint64 challengeDeadline;
         uint64 disputeDeadline; // reveal deadline of the current round
         uint256 budget;
+        /// SUPER jobs: SUPER locked in SuperionStakingV2. Other payment tokens: `providerStakeBps` of `budget`
+        /// held in escrow in that token (same unit as `budget`).
         uint256 lockedStake;
         string jobURI;
         string resultURI;

@@ -147,7 +147,7 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await f.market.connect(f.creator).createJobWithToken(uAddr, U(5000), 3600, "ok-cap");
   });
 
-  it("USDC job accepted: 1000 USDC paid -> 950 USDC provider, 25 USDC treasury + 25 USDC split in the fee module (FEES-2026-11-26), provider SUPER stake unlocked", async function () {
+  it("USDC job accepted: 1000 USDC paid -> 950 USDC provider, 25 USDC treasury + 25 USDC split in the fee module (FEES-2026-11-26), USDC provider stake returned", async function () {
     const f = await loadFixture(governedUsdcFixture);
     const uAddr = await f.usdc.getAddress();
     const mAddr = await f.market.getAddress();
@@ -165,9 +165,11 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     expect(await f.market.jobSuperBudget(id)).to.equal(S("1000"));
     expect(await f.usdc.balanceOf(mAddr)).to.equal(U(1000));
 
-    // Provider locks 1000 SUPER (18 decimals) for a 1000 USDC (6 decimals) job
+    // TESTNET fixture: providerStakeBps = 100 %, so assign escrows 1000 USDC and does not lock SUPER
     await f.market.connect(f.provider).assignJob(id);
-    expect(await f.staking.lockedStake(f.provider.address) - pLocked0).to.equal(S("1000"));
+    expect(await f.staking.lockedStake(f.provider.address)).to.equal(pLocked0);
+    expect((await f.market.jobs(id)).lockedStake).to.equal(U(1000));
+    expect(await f.usdc.balanceOf(mAddr)).to.equal(U(2000));
 
     await f.market.connect(f.provider).submitResult(id, "ipfs://usdc-res");
     await time.increase(P.challengePeriod + 1);
@@ -208,14 +210,18 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
   });
 
-  it("USDC job contested and refunded: creator gets 1000 USDC back; provider SUPER stake slashed 10/10/80 + burned in SUPER", async function () {
+  it("USDC job contested and refunded: creator gets 1000 USDC back; provider USDC stake slashed 10/10/80 into USDC (no SUPER burn)", async function () {
     const f = await loadFixture(governedUsdcFixture);
     const uAddr = await f.usdc.getAddress();
     const mAddr = await f.market.getAddress();
+    const fd = await ethers.getContractAt("SuperionFeeDistributor", await f.market.feeDistributor());
 
     const cUsdc0 = await f.usdc.balanceOf(f.creator.address);
     const chSuper0 = await f.token.balanceOf(f.challenger.address);
+    const chUsdc0 = await f.usdc.balanceOf(f.challenger.address);
+    const usdcSupply0 = await f.usdc.totalSupply();
     const supSupply0 = await f.token.totalSupply();
+    const reserve0 = await fd.burnReserve(uAddr);
 
     const id = await f.market.nextJobId();
     await f.market.connect(f.creator).createJobWithToken(uAddr, U(1000), 3600, "ipfs://disputed-usdc");
@@ -232,25 +238,26 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await time.increase(P.appealWindow + 1);
 
     const v0SuperBefore = await f.token.balanceOf(comm[0]);
+    const v0UsdcBefore = await f.usdc.balanceOf(comm[0]);
     await f.market.finalizeDispute(id);
 
     // Creator receives full 1000 USDC refund; 0 USDC remains in marketplace
     expect(await f.usdc.balanceOf(f.creator.address)).to.equal(cUsdc0);
     expect(await f.usdc.balanceOf(mAddr)).to.equal(0n);
+    expect(await f.usdc.totalSupply()).to.equal(usdcSupply0); // MockUSDC has no burn()
 
-    // Provider's 1000 SUPER stake slashed:
-    // - 3 verifiers paid 30 SUPER voteFee each (90 SUPER) from bond, leaving 10 SUPER bondLeft
-    // - slash = 1000 SUPER: reimb = 90 SUPER -> rest = 910 SUPER
-    // - challenger share = 10% of 910 = 91 SUPER; verifier share = 10% of 910 = 91 SUPER (30.333... each, 1 wei dust burned); burned = 728 SUPER + 1 wei dust
-    const chSuperAfter = await f.token.balanceOf(f.challenger.address);
-    expect(chSuperAfter - chSuper0).to.equal(S("91")); // +10 bondLeft + 90 reimb + 91 cShare - 100 posted = +91 SUPER
-    const v0Gain = (await f.token.balanceOf(comm[0])) - v0SuperBefore;
-    expect(v0Gain).to.equal(S("30") + S("91") / 3n);
-    const burnedTotal = supSupply0 - await f.token.totalSupply();
-    expect(burnedTotal).to.equal(S("728") + 1n);
+    // SUPER bond path: 3 x 30 SUPER vote fees, 10 SUPER bond remainder back to the challenger
+    expect((await f.token.balanceOf(f.challenger.address)) - chSuper0).to.equal(-S("90"));
+    expect((await f.token.balanceOf(comm[0])) - v0SuperBefore).to.equal(S("30"));
+    expect(await f.token.totalSupply()).to.equal(supSupply0);
+
+    // USDC stake 1000: SUPER fees 90 converted at 1:1 -> reimb 90; rest 910; 10% challenger 91; 10% verifiers 91; reserve 728
+    expect((await f.usdc.balanceOf(f.challenger.address)) - chUsdc0).to.equal(U(181));
+    expect((await f.usdc.balanceOf(comm[0])) - v0UsdcBefore).to.equal(U("91") / 3n);
+    expect((await fd.burnReserve(uAddr)) - reserve0).to.equal(U(728) + (U(91) - (U(91) / 3n) * 3n));
   });
 
-  it("USDC job contested and upheld (provider wins): verifiers paid in SUPER, provider gets 950 USDC + unlocked SUPER", async function () {
+  it("USDC job contested and upheld (provider wins): verifiers paid in SUPER, provider gets 950 USDC + USDC stake returned", async function () {
     const f = await loadFixture(governedUsdcFixture);
     const uAddr = await f.usdc.getAddress();
     const pUsdc0 = await f.usdc.balanceOf(f.provider.address);
@@ -273,6 +280,7 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     expect(await f.usdc.balanceOf(f.treasury.address) - tUsdc0).to.equal(U(25));
     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
     expect(await f.staking.lockedStake(f.provider.address)).to.equal(0n);
+    expect((await f.market.jobs(id)).lockedStake).to.equal(0n);
   });
 
   it("USDC job cancelJob & reclaimExpired refund exact USDC; de-whitelisting blocks new jobs only", async function () {
@@ -357,7 +365,8 @@ describe("Superion V3 USDC payment support (LOCAL PROTOTYPE)", function () {
     await f.market.connect(f.creator).createJobWithToken(uAddr, U(500), 3600, "ipfs://rate-2x");
     expect(await f.market.jobSuperBudget(id)).to.equal(S("1000"));
     await f.market.connect(f.provider).assignJob(id);
-    expect(await f.staking.lockedStake(f.provider.address)).to.equal(S("1000"));
+    expect(await f.staking.lockedStake(f.provider.address)).to.equal(0n);
+    expect((await f.market.jobs(id)).lockedStake).to.equal(U(500)); // 100 % of the 500 USDC budget, independent of the 2x SUPER rate
     await f.market.connect(f.provider).submitResult(id, "ipfs://ok");
     await time.increase(P.challengePeriod + 1);
     await f.market.finalizeJob(id);

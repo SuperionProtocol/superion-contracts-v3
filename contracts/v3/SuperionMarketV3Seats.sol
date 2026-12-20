@@ -15,6 +15,7 @@ interface IFeeHook {
 
 interface IFeeSplit {
     function distribute(uint256 jobId, address token, uint256 fee, address treasury) external returns (uint256 burned, uint256 toStakers);
+    function addBurnReserve(address token, uint256 amount) external;
 }
 
 interface IMarketLinks {
@@ -344,22 +345,36 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
     // ------------------------------------------------------------------ ASSIGN-GRIEF-2026-12-14
     /// @notice Same ABI as the old market assignJob, plus two checks: the job must still be within the live
     ///         verifier-stake cap, and the assignment time is stored for releaseUndelivered.
+    ///         SUPER jobs lock `providerStakeBps` of `jobSuperBudget` in SuperionStakingV2.
+    ///         Other payment tokens pull the same bps of `j.budget` into escrow in that token (provider must approve).
     function assignJob(uint256 jobId) external onlyDelegated nonReentrant whenNotPaused {
         MarketV3Base.Job storage j = jobs[jobId];
         if (j.status != MarketV3Base.Status.Open || block.timestamp >= j.deadline) revert InvalidState();
         if (msg.sender == j.creator) revert NotAllowed();
         if (__jobSuperBudget[jobId] > _maxJobBudget()) revert JobTooLarge();
-        uint256 lockAmt = _termsC().providerLock(jobId, __jobSuperBudget[jobId]);
+        address pt = __jobPaymentToken[jobId];
+        address st = IMarketLinks(address(this)).superToken();
+        uint256 lockAmt = pt == st
+            ? _termsC().providerLock(jobId, __jobSuperBudget[jobId])
+            : _termsC().providerLock(jobId, j.budget);
         j.provider = msg.sender;
         j.lockedStake = lockAmt;
         j.status = MarketV3Base.Status.Assigned;
         assignedAt[jobId] = uint64(block.timestamp);
-        if (lockAmt > 0) _stakingC().lock(msg.sender, lockAmt);
+        if (lockAmt > 0) {
+            if (pt == st) _stakingC().lock(msg.sender, lockAmt);
+            else {
+                uint256 beforeBal = IERC20(pt).balanceOf(address(this));
+                IERC20(pt).safeTransferFrom(msg.sender, address(this), lockAmt);
+                if (IERC20(pt).balanceOf(address(this)) - beforeBal != lockAmt) revert InvalidParams();
+            }
+        }
         emit JobAssigned(jobId, msg.sender, lockAmt);
     }
 
     /// @notice Deadline passed with no delivery. Creator is refunded. The provider's locked stake is forfeited
-    ///         (burned), so waiting out the deadline is not a way to avoid releaseUndelivered.
+    ///         (SUPER burned; other tokens sent to the fee-distributor buyback reserve), so waiting out the
+    ///         deadline is not a way to avoid releaseUndelivered.
     function reclaimExpired(uint256 jobId) external onlyDelegated nonReentrant whenNotPaused {
         MarketV3Base.Job storage j = jobs[jobId];
         if (msg.sender != j.creator) revert NotAllowed();
@@ -399,12 +414,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
             j.provider = address(0);
             j.status = MarketV3Base.Status.Open;
         }
-        if (amt > 0) {
-            _stakingC().slash(provider, amt);
-            emit ProviderSlashed(jobId, provider, amt, amt);
-            ISuperToken(IMarketLinks(address(this)).superToken()).burn(amt);
-            emit Burned(amt);
-        }
+        if (amt > 0) _forfeitProviderStake(jobId, provider, amt);
         if (refund) {
             _send(__jobPaymentToken[jobId], creator, budget);
             emit JobRefunded(jobId, creator, budget);
@@ -484,7 +494,7 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         address treasury = j.treasury;
         emit ArbiterTimedOut(jobId, 0, false);
         // interactions (after all state changes)
-        if (locked > 0) _stakingC().unlock(provider, locked);
+        if (locked > 0) _returnStake(jobId, provider, locked);
         IFeeHook fdHook = IMarketLinks(address(this)).feeDistributor();
         for (uint256 i = 0; i < n; ++i) {
             if (paid[i] == address(0)) {
@@ -509,6 +519,100 @@ contract SuperionMarketV3Seats is ReentrancyGuard {
         IERC20(pt).safeTransfer(fd, protocolFee);
         (uint256 burned, uint256 toStakers) = IFeeSplit(fd).distribute(jobId, pt, protocolFee, treasury);
         emit JobFinalized(jobId, provider, payout, protocolFee, burned, toStakers);
+    }
+
+    // ------------------------------------------------------------------ provider stake (SUPER lock vs payment-token escrow)
+    /// @dev Market `_payProvider` delegatecalls this so the market stays under EIP-170.
+    function returnProviderStake(uint256 jobId) external onlyDelegated {
+        MarketV3Base.Job storage j = jobs[jobId];
+        uint256 amt = j.lockedStake;
+        if (amt == 0) return;
+        j.lockedStake = 0;
+        _returnStake(jobId, j.provider, amt);
+    }
+
+    /// @dev Market `_settle` delegatecalls this. SUPER jobs keep the previous slash / SUPER payout / burn path.
+    ///      Other tokens: same bps split in the payment token; the remainder goes to the buyback reserve (never `burn()`).
+    function slashAndReimburse(uint256 jobId, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
+        external onlyDelegated returns (uint256 burnedSlash)
+    {
+        MarketV3Base.Job storage j = jobs[jobId];
+        MarketV3Base.Dispute storage d = disputes[jobId];
+        uint256 toChallenger;
+        uint256 slashAmt = j.lockedStake;
+        j.lockedStake = 0;
+        address st = IMarketLinks(address(this)).superToken();
+        address pt = __jobPaymentToken[jobId];
+        if (slashAmt > 0) {
+            if (pt == st) {
+                _stakingC().slash(j.provider, slashAmt);
+                uint256 r = __bondRate[jobId];
+                if (r != 0) feesFromBond *= r;
+                uint256 reimb = feesFromBond < slashAmt ? feesFromBond : slashAmt;
+                uint256 rest = slashAmt - reimb;
+                uint256 cShare = (rest * d.slashChallengerBps) / BPS;
+                uint256 vShare = winners > 0 ? (rest * d.slashVerifierBps) / BPS : 0;
+                burnedSlash = rest - cShare - vShare;
+                toChallenger += reimb + cShare;
+                if (vShare > 0) burnedSlash += _payWinners(jobId, d.round, win, vShare, winners, st);
+                emit ProviderSlashed(jobId, j.provider, slashAmt, burnedSlash);
+            } else {
+                uint256 fees = feesFromBond;
+                if (__bondRate[jobId] == 0) {
+                    uint256 rate = j.budget == 0 ? 0 : __jobSuperBudget[jobId] / j.budget;
+                    fees = rate == 0 ? 0 : feesFromBond / rate;
+                }
+                uint256 reimb = fees < slashAmt ? fees : slashAmt;
+                uint256 rest = slashAmt - reimb;
+                uint256 cShare = (rest * d.slashChallengerBps) / BPS;
+                uint256 vShare = winners > 0 ? (rest * d.slashVerifierBps) / BPS : 0;
+                uint256 reserved = rest - cShare - vShare;
+                if (vShare > 0) reserved += _payWinners(jobId, d.round, win, vShare, winners, pt);
+                _send(pt, d.challenger, reimb + cShare);
+                if (reserved > 0) {
+                    address fd = address(IMarketLinks(address(this)).feeDistributor());
+                    IERC20(pt).safeTransfer(fd, reserved);
+                    IFeeSplit(fd).addBurnReserve(pt, reserved);
+                }
+                emit ProviderSlashed(jobId, j.provider, slashAmt, reserved);
+            }
+        }
+        _send(bt, d.challenger, bondLeft);
+        if (toChallenger > 0) _send(st, d.challenger, toChallenger);
+    }
+
+    function _returnStake(uint256 jobId, address provider, uint256 amt) internal {
+        address pt = __jobPaymentToken[jobId];
+        if (pt == IMarketLinks(address(this)).superToken()) _stakingC().unlock(provider, amt);
+        else _send(pt, provider, amt);
+    }
+
+    /// @dev SUPER: slash + burn. Other tokens have no `burn()`: the escrowed stake goes to the buyback reserve.
+    function _forfeitProviderStake(uint256 jobId, address provider, uint256 amt) internal {
+        address st = IMarketLinks(address(this)).superToken();
+        address pt = __jobPaymentToken[jobId];
+        if (pt == st) {
+            _stakingC().slash(provider, amt);
+            emit ProviderSlashed(jobId, provider, amt, amt);
+            ISuperToken(st).burn(amt);
+            emit Burned(amt);
+        } else {
+            emit ProviderSlashed(jobId, provider, amt, amt);
+            address fd = address(IMarketLinks(address(this)).feeDistributor());
+            IERC20(pt).safeTransfer(fd, amt);
+            IFeeSplit(fd).addBurnReserve(pt, amt);
+        }
+    }
+
+    function _payWinners(uint256 jobId, uint256 round, uint8 vote, uint256 pool, uint256 winners, address tok) internal returns (uint256 dust) {
+        if (pool == 0) return 0;
+        address[] storage committee = _committees[jobId][round];
+        uint256 share = pool / winners;
+        for (uint256 i = 0; i < committee.length; ++i) {
+            address v = committee[i];
+            if (memberVote[jobId][v] == vote) _send(tok, v, share);
+        }
+        return pool - share * winners;
     }
 
     // ---- helpers: verbatim copies of MarketV3Base (same storage, module immutables)

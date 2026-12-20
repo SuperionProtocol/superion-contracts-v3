@@ -2,6 +2,18 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3-local — payment-token provider stake (LOCAL ONLY)
+
+Nothing deployed. No mainnet. Not audited.
+
+- **Non-SUPER jobs** (`SuperionMarketV3Seats.assignJob` and settlement helpers): `assignJob` escrows `providerStakeBps` of the job `budget` in the job's payment token (the provider must `approve` the market). `SUPER` jobs still lock `providerStakeBps` of `jobSuperBudget` in `SuperionStakingV2`.
+- Happy path, provider-win disputes, and round-0 `emergencyRelease` return that payment-token stake to the provider (`_send`, so a blacklisted recipient is credited).
+- `reclaimExpired` / `releaseUndelivered` forfeit the payment-token stake to `SuperionFeeDistributor.addBurnReserve`. Those tokens have no `burn()`; SUPER forfeits are still slashed and burned.
+- A lost dispute splits the payment-token stake with the same bps as SUPER (fee reimbursement, challenger share, deciding-majority share). SUPER-denominated vote fees are converted at the job's frozen `superPerUnit`, rounded down. The remainder goes to the buyback reserve.
+- Unlock and slash bodies moved to the seats module so `SuperionJobMarketplaceV3` stays under EIP-170. Storage layout is unchanged.
+- Tests: `test/payment-token-provider-stake.test.js` plus USDC fixtures/assertions updated for escrow, return, and forfeiture. Full suite **513 passing, 0 failing**.
+- Bytecode (EIP-170 limit 24,576): market 23,820 B (margin 756), seats 17,551 B (margin 7,025). Other stack contracts unchanged.
+
 ## v3 — 20 December — `onVerifierInactive` epoch-boundary fix (Base Sepolia testnet)
 
 Deployed on **Base Sepolia only** (chain id 84532) on 20 December 2026 from commit [`beed6258`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/beed625803f39ef6d05b47dc21485c73ee942286) on `main` (merge of PR #9). **Not audited. No external audit has been done. Nothing on Base mainnet.** The 14 December 2026 Base Sepolia deployment stays on-chain and is no longer the active stack.

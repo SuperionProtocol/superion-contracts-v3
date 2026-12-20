@@ -2,6 +2,15 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3-local — 20 December — `onVerifierInactive` epoch-boundary weight (LOCAL ONLY)
+
+Nothing deployed. No mainnet. Not audited.
+
+- **`SuperionFeeDistributor.onVerifierInactive`**: the notice used to call `_advance()` and then clear `checkedIn` for the epoch `_advance` returned. A removal that was itself the write closing the epoch therefore cleared the new empty epoch and left the leaver's weight in the epoch that had just closed. The leaver cannot claim (F-03), and a remaining checked-in verifier was paid half the pool instead of the whole pool.
+- The notice now clears the current epoch first. If this same transaction already closed the previous epoch, and no verifier claim has paid yet in this transaction, it also clears that just-closed epoch. That covers a second removal in the same settlement, including when `suspendForMissedDuty` advanced first. A past epoch closed by an earlier transaction stays frozen. A verifier claim in the same transaction also freezes the just-closed epoch, so a later notice cannot shrink a denominator that a claim already used.
+- Tests: the suspected-bug case in `test/coverage-gaps-2026-12-16.test.js` now expects the stayer to receive the whole pool. `test/on-verifier-inactive-epoch-boundary.test.js` covers mid-epoch exit, exact boundary, several epoch lengths with no poke, zero remaining check-in weight, re-check-in after the ban, two slash removals in one call, and exit after a previous transaction already closed the epoch.
+- Bytecode (EIP-170 limit 24,576): market 24,357 B (unchanged, margin 219), seats 15,094 B (unchanged), fee distributor 10,637 B (was 10,495; margin 13,939). Full suite **504 passing, 0 failing**.
+
 ## v3 — 14 December — four audit fixes (Base Sepolia testnet)
 
 Deployed on **Base Sepolia only** (chain id 84532) on 14 December 2026 from commit [`a2c3113`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/a2c31137e963aed7bd4bac90db8954382c9f39f0). **Not audited. No external audit has been done. Nothing on Base mainnet.** The 7 December 2026 Base Sepolia deployment stays on-chain and is no longer the active stack.

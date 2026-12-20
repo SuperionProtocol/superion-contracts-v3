@@ -1,4 +1,4 @@
-// LOCAL Hardhat only. No contract changes.
+// LOCAL Hardhat only.
 // Covers paths the 16 Dec 2026 coverage run never executed, using the 14 Dec Base Sepolia
 // parameter set (scripts/v3/config.cjs MARKETPLACE_V3_PARAMS_FULL_TESTNET_2026_11_29):
 // noCommitPenaltyBps and noRevealPenaltyBps are both 10000.
@@ -211,17 +211,13 @@ describe("coverage gaps 2026-12-16 (local only)", function () {
       const poorInfo = await f.market.verifiers(poor.address);
       expect(poorInfo.indexPlus1).to.equal(0n);
       expect(poorInfo.bond).to.equal(S(900));
-      // The 30-day wait crosses the fee epoch boundary. onVerifierInactive advances first, then
-      // clears the new epoch (which has no weight). The epoch they actually checked in keeps its weight.
-      // That interaction is pinned by the suspected-bug test below.
-      if ((await fd.currentEpoch()) === epochBefore) {
-        expect(await fd.checkedIn(epochBefore, poor.address)).to.equal(0n);
-      } else {
-        expect(await fd.checkedIn(epochBefore, poor.address)).to.equal(S(1000));
-      }
+      // The 30-day wait crosses the fee epoch boundary. The removal still clears the epoch they
+      // checked in; a later write in the same release closes that epoch.
+      expect(await fd.checkedIn(epochBefore, poor.address)).to.equal(0n);
+      expect(await fd.verifierWeight(epochBefore)).to.equal(S(2000));
     });
 
-    it("SUSPECTED BUG: onVerifierInactive advances the epoch before clearing weight, so a removal that closes the epoch dilutes the verifier pool", async function () {
+    it("onVerifierInactive clears weight before the epoch closes, so a removal at the boundary does not dilute the verifier pool", async function () {
       const f = await loadFixture(H.fixture);
       const terms = await termsOf(f.market);
       // 10 % fee, 25 % of the fee to checked-in verifiers. A 1000 SUPER job puts 25 SUPER in the pool.
@@ -242,20 +238,19 @@ describe("coverage gaps 2026-12-16 (local only)", function () {
       const pool = (await fd.pools(0, token, epoch)).amount;
       expect(pool).to.equal(S(25));
 
-      // Sit on the epoch boundary without poking. The exit itself is what closes the epoch.
+      // Sit on the epoch boundary without poking. The exit clears the still-current epoch;
+      // the next fee-distributor write is what closes it.
       await time.increaseTo(await fd.currentEnd());
       await f.market.connect(leaver).exitVerifier();
+      expect(await fd.checkedIn(epoch, leaver.address)).to.equal(0n);
+      expect(await fd.checkedIn(epoch, stayer.address)).to.equal(S(1000));
+      expect(await fd.verifierWeight(epoch)).to.equal(S(1000));
+      await fd.poke();
       expect(await fd.currentEpoch()).to.equal(epoch + 1n);
-      // Notice on onVerifierInactive: current-epoch weight goes to 0. _advance runs first, so the epoch
-      // that just closed keeps the leaver's weight. The leaver cannot claim (no longer registered), and
-      // the stayer is paid half instead of the whole pool. Same-epoch exit does clear the weight; this
-      // only happens when the call is also the epoch boundary.
-      expect(await fd.checkedIn(epoch, leaver.address)).to.equal(S(1000));
-      expect(await fd.verifierWeight(epoch)).to.equal(S(2000));
       expect(await fd.verifierClaimable(token, epoch, leaver.address)).to.equal(0n);
-      expect(await fd.verifierClaimable(token, epoch, stayer.address)).to.equal(pool / 2n);
+      expect(await fd.verifierClaimable(token, epoch, stayer.address)).to.equal(pool);
       await expect(fd.connect(leaver).claim(0, token, epoch)).to.be.revertedWithCustomError(fd, "NothingToClaim");
-      await expect(fd.connect(stayer).claim(0, token, epoch)).to.emit(fd, "Claimed").withArgs(0, token, epoch, stayer.address, pool / 2n);
+      await expect(fd.connect(stayer).claim(0, token, epoch)).to.emit(fd, "Claimed").withArgs(0, token, epoch, stayer.address, pool);
     });
   });
 

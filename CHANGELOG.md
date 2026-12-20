@@ -2,9 +2,25 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
-## v3-local — 20 December — `onVerifierInactive` epoch-boundary weight (LOCAL ONLY)
+## v3 — 20 December — `onVerifierInactive` epoch-boundary fix (Base Sepolia testnet)
 
-Nothing deployed. No mainnet. Not audited.
+Deployed on **Base Sepolia only** (chain id 84532) on 20 December 2026 from commit [`beed6258`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/beed625803f39ef6d05b47dc21485c73ee942286) on `main` (merge of PR #9). **Not audited. No external audit has been done. Nothing on Base mainnet.** The 14 December 2026 Base Sepolia deployment stays on-chain and is no longer the active stack.
+
+All seven contracts are verified on Basescan ([`deployments/verify-args-onverifierinactive-beed6258-2026-12-20/result.json`](deployments/verify-args-onverifierinactive-beed6258-2026-12-20/result.json)). The read-only on-chain check at block 74,337,649 returned `allChecksOk` true ([`deployments/v3-onverifierinactive-beed6258-2026-12-20.onchain-check.json`](deployments/v3-onverifierinactive-beed6258-2026-12-20.onchain-check.json)). Deployment record: [`deployments/v3-onverifierinactive-beed6258-2026-12-20.baseSepolia.json`](deployments/v3-onverifierinactive-beed6258-2026-12-20.baseSepolia.json).
+
+| Contract | Address | Block |
+|---|---|---|
+| SuperionJobMarketplaceV3 | [`0x1A8900b35685918B14B16D381EB68FbA69fE089D`](https://sepolia.basescan.org/address/0x1A8900b35685918B14B16D381EB68FbA69fE089D#code) | 74337273 |
+| MissionTerms (created by the market) | [`0x72e30469111EF2A29F3c57758a763B1cF460E762`](https://sepolia.basescan.org/address/0x72e30469111EF2A29F3c57758a763B1cF460E762#code) | 74337273 |
+| FrozenVrfDraw (created by the market) | [`0x52fF19c5f85b3d184B1DCE3eF8Ce1b6E60c06456`](https://sepolia.basescan.org/address/0x52fF19c5f85b3d184B1DCE3eF8Ce1b6E60c06456#code) | 74337273 |
+| SuperionGovernanceTimelock (48 h) | [`0x9e81532cC94A495BCC0EA697E26A422Fd9d89eF5`](https://sepolia.basescan.org/address/0x9e81532cC94A495BCC0EA697E26A422Fd9d89eF5#code) | 74337267 |
+| SuperionStakingV2 (V3 stack instance) | [`0x38596314681b052c8ef386587b4633CF809ad680`](https://sepolia.basescan.org/address/0x38596314681b052c8ef386587b4633CF809ad680#code) | 74337257 |
+| SuperionMarketV3Seats (delegatecall module) | [`0x6FF4283056367921eEE37F1E823AeB6a43008500`](https://sepolia.basescan.org/address/0x6FF4283056367921eEE37F1E823AeB6a43008500#code) | 74337263 |
+| SuperionFeeDistributor (PR #9 fix) | [`0x8536D22a63b59E61adB29fBc293dDd1B791F4Cc3`](https://sepolia.basescan.org/address/0x8536D22a63b59E61adB29fBc293dDd1B791F4Cc3#code) | 74337265 |
+
+The on-chain fee distributor is 10,721 bytes, against 10,495 bytes for the 14 December fee distributor, so the PR #9 code is deployed. All seven runtime bytecodes match the `beed6258` artifacts outside the immutable slots, with identical metadata. The deployment used 15 transactions and 0.000121611 ETH in fees.
+
+**Pending on the testnet Safe** `0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6`: the `addConsumer` transaction that authorizes the new FrozenVrfDraw `0x52fF19c5f85b3d184B1DCE3eF8Ce1b6E60c06456` on the VRF subscription (nonce 18, `safeTxHash` `0x198a3af1e251abc8fbcfcefe30ef5cc91954ee94747427c8d75854ff844269bb`) is proposed and signed 1/2. It awaits a second signature and execution. Until then, disputes on the new market cannot draw a jury. Test USDC is not allow-listed on the new market (optional Safe files 2 and 3, not proposed). No real-chain smoke test has been run on the new market.
 
 - **`SuperionFeeDistributor.onVerifierInactive`**: the notice used to call `_advance()` and then clear `checkedIn` for the epoch `_advance` returned. A removal that was itself the write closing the epoch therefore cleared the new empty epoch and left the leaver's weight in the epoch that had just closed. The leaver cannot claim (F-03), and a remaining checked-in verifier was paid half the pool instead of the whole pool.
 - The notice now clears the current epoch first. If this same transaction already closed the previous epoch, and no verifier claim for that same epoch has paid yet, it also clears that just-closed epoch. That covers a second removal in the same settlement, including when `suspendForMissedDuty` advanced first. A past epoch closed by an earlier transaction stays frozen. A verifier claim for the just-closed epoch in the same transaction also freezes that epoch, so a later notice cannot shrink a denominator that claim already used. A claim for a different epoch does not freeze it.

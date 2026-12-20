@@ -1,0 +1,96 @@
+{
+  "checkedAt": "2026-12-20T17:56:38.428Z",
+  "block": 74337649,
+  "code": {
+    "testnetSafe": true,
+    "stakingV3": true,
+    "seatModule": true,
+    "feeDistributor": true,
+    "governanceTimelock": true,
+    "marketplaceV3": true,
+    "drawEngine": true,
+    "missionTerms": true
+  },
+  "timelock": {
+    "officialMarket": "0x1A8900b35685918B14B16D381EB68FbA69fE089D",
+    "safe": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "minDelay": "172800",
+    "protected_ADMIN_self": true,
+    "protected_OPERATOR_market": true,
+    "protected_ADMIN_safe": false,
+    "safe_PROPOSER": true,
+    "safe_EXECUTOR": true,
+    "safe_CANCELLER": true,
+    "self_ADMIN": true,
+    "deployer_ADMIN": false,
+    "deployer_PROPOSER": false
+  },
+  "staking": {
+    "queueRecipient": "0x9e81532cC94A495BCC0EA697E26A422Fd9d89eF5",
+    "totalSupply": "0",
+    "market_OPERATOR": true,
+    "timelock_ADMIN": true,
+    "deployer_ADMIN": false,
+    "deployer_OPERATOR": false
+  },
+  "market": {
+    "usdc": {
+      "allowed": false,
+      "maxBudget": "0",
+      "superPerUnit": "0"
+    },
+    "treasury": "0x9e81532cC94A495BCC0EA697E26A422Fd9d89eF5",
+    "seatModule": "0x6FF4283056367921eEE37F1E823AeB6a43008500",
+    "feeDistributor": "0x8536D22a63b59E61adB29fBc293dDd1B791F4Cc3",
+    "drawEngine": "0x52fF19c5f85b3d184B1DCE3eF8Ce1b6E60c06456",
+    "terms": "0x72e30469111EF2A29F3c57758a763B1cF460E762",
+    "paused": false,
+    "timelock_ADMIN": true,
+    "safe_PAUSER": true,
+    "safe_ARBITER": true,
+    "deployer_ADMIN": false,
+    "deployer_PAUSER": false,
+    "deployer_ARBITER": false
+  },
+  "vrf": {
+    "owner": "0xFEAdc7024F99C9ef9fE7580Ed2543d57C26a4Cb6",
+    "nativeBalance": "0.021994162182234982",
+    "consumers": [
+      "0xB88b908Ab4Bb0aDc520D0b6Ec6B7807d0a926321",
+      "0x6cC07e623B93Fa51bfD082eFB435fDC8A6903509"
+    ]
+  },
+  "params": {
+    "feeBps": "1000",
+    "burnShareBps": "500",
+    "treasuryShareBps": "5000",
+    "challengePeriod": "180",
+    "voteCommitWindow": "1200",
+    "voteRevealWindow": "3600",
+    "appealWindow": "120",
+    "arbitrationWindow": "3600",
+    "committeeSize": "3",
+    "appealCommitteeSize": "5",
+    "providerStakeBps": "2000",
+    "slashVerifierBps": "1000",
+    "slashChallengerBps": "1000",
+    "bondBps": "1000",
+    "penaltyBps": "500",
+    "voteFeeBps": "300",
+    "appealBondMultBps": "20000",
+    "maxJobStakeBps": "5000",
+    "minVerifierStake": "1000000000000000000000",
+    "minBond": "25000000000000000000",
+    "maxBond": "100000000000000000000000",
+    "minPenalty": "100000000000000000000",
+    "maxPenalty": "1000000000000000000000",
+    "minVoteFee": "10000000000000000000",
+    "maxVoteFee": "5000000000000000000000",
+    "verifierShareBps": "2500",
+    "responseWindow": "600",
+    "noRevealPenaltyBps": "10000",
+    "noCommitPenaltyBps": "10000"
+  },
+  "termsMarket": "0x1A8900b35685918B14B16D381EB68FbA69fE089D",
+  "allChecksOk": true
+}

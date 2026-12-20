@@ -306,7 +306,7 @@ describe("F2: round-0 emergencyRelease pays delivered work and forfeits the chal
     const payout = j.budget - (j.budget * BigInt(j.feeBps)) / 10000n;
     await expect(releaseAfterTimeout(f, id))
       .to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, payout, j.budget - payout, 0n, U(20));
-    expect((await f.usdc.balanceOf(f.provider.address)) - providerUsdc).to.equal(payout);
+    expect((await f.usdc.balanceOf(f.provider.address)) - providerUsdc).to.equal(payout + j.lockedStake); // payout + returned USDC stake
     expect(await f.usdc.balanceOf(f.creator.address)).to.equal(creatorUsdc);
     expect((await f.usdc.balanceOf(f.treasury.address)) - treasuryUsdc).to.equal(U(50));
     expect((await f.token.balanceOf(f.provider.address)) - providerSuper).to.equal(d.bond);

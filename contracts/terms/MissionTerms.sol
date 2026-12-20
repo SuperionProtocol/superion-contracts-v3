@@ -129,6 +129,7 @@ contract MissionTerms {
         Params storage p = _versions[_versions.length - 1];
         return (p.minVerifierStake, p.maxJobStakeBps);
     }
+    /// @param budget SUPER jobs pass `jobSuperBudget`; other payment tokens pass the job budget in that token.
     function providerLock(uint256 jobId, uint256 budget) external view returns (uint256) {
         return (budget * _job(jobId).providerStakeBps) / BPS;
     }

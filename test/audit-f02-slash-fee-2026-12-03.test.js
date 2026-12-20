@@ -385,8 +385,8 @@ describe("F-02: slash below minimum stake notifies FeeDistributor (LOCAL)", func
     // check stays in force for `hardhat test`; coverage only checks that the deployed
     // code still matches the artifact that was just compiled.
     if (!underCoverage()) {
-      expect(runtime).to.equal(24357); // 14 Dec 2026 audit fixes; 7 Dec deployment was 24,031 (margin 545)
-      expect(EIP170 - runtime).to.equal(219);
+      expect(runtime).to.equal(23862); // payment-token provider stake; slash/unlock bodies moved to seats
+      expect(EIP170 - runtime).to.equal(714);
     }
   });
 });

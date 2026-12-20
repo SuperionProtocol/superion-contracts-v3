@@ -2,6 +2,17 @@
 
 All dates are 2026. Everything below is **Base Sepolia testnet only and not audited**. V3 is not deployed on Base mainnet.
 
+## v3 — USDC provider stake in the job payment token (LOCAL ONLY, not deployed)
+
+Nothing deployed. The 20 December Base Sepolia stack is unchanged. **Not audited.**
+
+- **Provider stake follows the job's payment token.** On a SUPER job, `assignJob` still locks `providerStakeBps` of `jobSuperBudget` in `SuperionStakingV2`. On a non-SUPER job (e.g. USDC, 6 decimals), `assignJob` pulls `providerStakeBps` of `j.budget` of that token into market escrow after an ERC-20 `approve`. The provider does not need SUPER, and a SUPER price move does not change the USDC collateral.
+- **Return.** Approval, a provider win, and round-0 `emergencyRelease` send the escrowed payment-token stake back to the provider (`_send`, so a blacklisted provider is credited). SUPER jobs still `unlock`.
+- **Forfeit without delivery.** `reclaimExpired` and `releaseUndelivered` still refund or reopen and forfeit the stake. SUPER is slashed and burned. USDC and other ERC-20s have no `burn()`: the stake is transferred to `SuperionFeeDistributor` and credited with `addBurnReserve`, the same path already used for payment-token amounts that would otherwise be burned.
+- **Disputes.** An invalid verdict applies the existing slash split (fee reimbursement, challenger share, deciding-majority share, remainder) in the payment token. SUPER-bond vote fees convert down by the job's frozen `superPerUnit`. The remainder goes to the buyback reserve. Verifier duty penalties stay SUPER.
+- Unlock and invalid-work slash bodies live in `SuperionMarketV3Seats` so the market stays under EIP-170. Storage layout is unchanged (no new slots). Direct calls to the new seats helpers revert.
+- Tests: `test/usdc-provider-stake.test.js` plus updates to the USDC / fee / freeze suites. Full suite **515 passing, 0 failing**. Bytecode (EIP-170 24,576): market 23,862 B (margin 714), seats 18,032 B (margin 6,544). Other production runtimes unchanged.
+
 ## v3 — 20 December — `onVerifierInactive` epoch-boundary fix (Base Sepolia testnet)
 
 Deployed on **Base Sepolia only** (chain id 84532) on 20 December 2026 from commit [`beed6258`](https://github.com/SuperionProtocol/superion-contracts-v3/commit/beed625803f39ef6d05b47dc21485c73ee942286) on `main` (merge of PR #9). **Not audited. No external audit has been done. Nothing on Base mainnet.** The 14 December 2026 Base Sepolia deployment stays on-chain and is no longer the active stack.

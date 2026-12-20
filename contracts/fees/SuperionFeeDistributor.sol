@@ -57,8 +57,8 @@ interface IBuybackRouter {
  *  under the minimum stake. That report clears the leaver's weight for the epoch that is still open,
  *  including when this notice, or an earlier fee-distributor write in the same transaction, is what
  *  closes that epoch. Check-in is refused for `inactivityEpochs` more epochs. A past epoch closed by
- *  a previous transaction stays frozen, and so does a just-closed epoch after a verifier claim in
- *  this same transaction: claims may already have paid against that denominator.
+ *  a previous transaction stays frozen, and so does a just-closed epoch after a verifier claim for
+ *  that same epoch in this transaction: the claim may already have paid against that denominator.
  *  Claim requires being registered in the marketplace AT CLAIM TIME (someone who left gets nothing).
  */
 contract SuperionFeeDistributor is ReentrancyGuard {
@@ -135,9 +135,8 @@ contract SuperionFeeDistributor is ReentrancyGuard {
 
     // ------------------------------------------------------------------ epochs
     /// @dev One step only: after a long idle period the epoch simply lasted longer. No loop.
-    ///      Transient slot 0 records that this transaction closed an epoch. Slot 1 records that a
-    ///      verifier claim already paid against a closed epoch in this transaction. Both slots are
-    ///      cleared between transactions.
+    ///      Transient slot 0 records that this transaction closed an epoch. A verifier claim records
+    ///      the claimed epoch in its own transient slot. Both are cleared between transactions.
     function _advance() internal returns (uint256 e) {
         e = currentEpoch;
         if (block.timestamp >= currentEnd) {
@@ -199,18 +198,22 @@ contract SuperionFeeDistributor is ReentrancyGuard {
     /// @notice Called by the marketplace when a verifier leaves the registry: voluntary `exitVerifier`, or
     ///         automatic removal after a slash drops the bond under the minimum stake. A missed reveal is not
     ///         reported here. Never reverts for the market. Clears the leaver's weight on the current epoch
-    ///         and, when this transaction closed the previous epoch and no verifier claim has paid yet,
-    ///         clears that just-closed epoch too. No check-in before epoch e + 1 + inactivityEpochs
-    ///         (so "exit, keep the capital elsewhere, come back to claim" does not pay).
+    ///         and, when this transaction closed the previous epoch and no verifier claim for that same
+    ///         epoch has paid yet, clears that just-closed epoch too. No check-in before
+    ///         epoch e + 1 + inactivityEpochs (so "exit, keep the capital elsewhere, come back to claim" does not pay).
     function onVerifierInactive(address v) external onlyMarket {
         _clearVerifierWeight(currentEpoch, v);
         uint256 advanced;
-        uint256 claimed;
-        assembly {
-            advanced := tload(0)
-            claimed := tload(1)
+        uint256 claimedPrev;
+        if (currentEpoch > 0) {
+            uint256 prev = currentEpoch - 1;
+            bytes32 slot = keccak256(abi.encode(uint256(1), prev));
+            assembly {
+                advanced := tload(0)
+                claimedPrev := tload(slot)
+            }
+            if (advanced != 0 && claimedPrev == 0) _clearVerifierWeight(prev, v);
         }
-        if (advanced != 0 && claimed == 0 && currentEpoch > 0) _clearVerifierWeight(currentEpoch - 1, v);
         uint256 e = _advance();
         uint256 until = e + 1 + inactivityEpochs;
         suspendedUntil[v] = until;
@@ -297,7 +300,10 @@ contract SuperionFeeDistributor is ReentrancyGuard {
         if (amount == 0) revert NothingToClaim();
         hasClaimed[kind][token][e][msg.sender] = true;
         pools[kind][token][e].claimed += amount;
-        if (kind == VERIFIERS) { assembly { tstore(1, 1) } }
+        if (kind == VERIFIERS) {
+            bytes32 slot = keccak256(abi.encode(uint256(1), e));
+            assembly { tstore(slot, 1) }
+        }
         liabilities[token] -= amount;
         IERC20(token).safeTransfer(msg.sender, amount);
         emit Claimed(kind, token, e, msg.sender, amount);

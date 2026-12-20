@@ -278,4 +278,60 @@ describe("onVerifierInactive epoch boundary (LOCAL)", function () {
     expect(await f.fd.verifierClaimable(token, epoch, stayer.address)).to.equal(pool / 2n);
     await expect(f.fd.connect(stayer).claim(VER, token, epoch)).to.emit(f.fd, "Claimed").withArgs(VER, token, epoch, stayer.address, pool / 2n);
   });
+
+  async function actorFixture() {
+    const f = await base();
+    const actor = await (await ethers.getContractFactory("TestFeeEpochActor")).deploy();
+    const actorAddr = await actor.getAddress();
+    await f.token.transfer(actorAddr, S(10000));
+    await actor.approve(await f.token.getAddress(), await f.staking.getAddress());
+    await actor.stakeAndRegister(await f.staking.getAddress(), await f.market.getAddress(), S(1000));
+    return { ...f, actor, actorAddr };
+  }
+
+  it("a same-transaction claim of an older epoch does not freeze the epoch that just closed", async function () {
+    const f = await loadFixture(actorFixture);
+    const stayer = f.vs[0];
+    await register(f, stayer, S(1000));
+    const older = await f.fd.currentEpoch();
+    await f.actor.checkIn(await f.fd.getAddress());
+    await f.fd.connect(stayer).checkIn();
+    await finalize(f, await completed(f, S(1000)));
+    const token = await f.token.getAddress();
+    expect((await f.fd.pools(VER, token, older)).amount).to.equal(S(25));
+
+    const epoch = await nextEpoch(f);
+    await f.actor.checkIn(await f.fd.getAddress());
+    await f.fd.connect(stayer).checkIn();
+    await finalize(f, await completed(f, S(1000)));
+    const pool = (await f.fd.pools(VER, token, epoch)).amount;
+    expect(pool).to.equal(S(25));
+
+    await sitOnBoundary(f.fd);
+    await f.actor.claimThenExit(await f.fd.getAddress(), await f.market.getAddress(), token, older);
+    expect(await f.fd.checkedIn(epoch, f.actorAddr)).to.equal(0n);
+    expect(await f.fd.verifierWeight(epoch)).to.equal(S(1000));
+    expect(await f.fd.verifierClaimable(token, epoch, stayer.address)).to.equal(pool);
+    await expect(f.fd.connect(stayer).claim(VER, token, epoch)).to.emit(f.fd, "Claimed").withArgs(VER, token, epoch, stayer.address, pool);
+  });
+
+  it("a same-transaction claim of the just-closed epoch keeps that epoch frozen for the later exit", async function () {
+    const f = await loadFixture(actorFixture);
+    const stayer = f.vs[0];
+    await register(f, stayer, S(1000));
+    const epoch = await f.fd.currentEpoch();
+    await f.actor.checkIn(await f.fd.getAddress());
+    await f.fd.connect(stayer).checkIn();
+    await finalize(f, await completed(f, S(1000)));
+    const token = await f.token.getAddress();
+    const pool = (await f.fd.pools(VER, token, epoch)).amount;
+    expect(pool).to.equal(S(25));
+
+    await sitOnBoundary(f.fd);
+    await f.actor.claimThenExit(await f.fd.getAddress(), await f.market.getAddress(), token, epoch);
+    expect(await f.fd.checkedIn(epoch, f.actorAddr)).to.equal(S(1000));
+    expect(await f.fd.verifierWeight(epoch)).to.equal(S(2000));
+    expect(await f.fd.verifierClaimable(token, epoch, stayer.address)).to.equal(pool / 2n);
+    await expect(f.fd.connect(stayer).claim(VER, token, epoch)).to.emit(f.fd, "Claimed").withArgs(VER, token, epoch, stayer.address, pool / 2n);
+  });
 });

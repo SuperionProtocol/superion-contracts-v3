@@ -54,8 +54,11 @@ interface IBuybackRouter {
  *  The marketplace calls `suspendForMissedDuty` for a selected juror who never commits and is still
  *  registered after the duty penalty (LIVENESS-2026-12-14). It calls `onVerifierInactive` only when that
  *  verifier leaves the registry — a voluntary exit, or an automatic removal once a slash drops the bond
- *  under the minimum stake. That report sets the current-epoch weight to 0 and refuses check-in for
- *  `inactivityEpochs` more epochs.
+ *  under the minimum stake. That report clears the leaver's weight for the epoch that is still open,
+ *  including when this notice, or an earlier fee-distributor write in the same transaction, is what
+ *  closes that epoch. Check-in is refused for `inactivityEpochs` more epochs. A past epoch closed by
+ *  a previous transaction stays frozen, and so does a just-closed epoch after a verifier claim for
+ *  that same epoch in this transaction: the claim may already have paid against that denominator.
  *  Claim requires being registered in the marketplace AT CLAIM TIME (someone who left gets nothing).
  */
 contract SuperionFeeDistributor is ReentrancyGuard {
@@ -132,6 +135,8 @@ contract SuperionFeeDistributor is ReentrancyGuard {
 
     // ------------------------------------------------------------------ epochs
     /// @dev One step only: after a long idle period the epoch simply lasted longer. No loop.
+    ///      Transient slot 0 records that this transaction closed an epoch. A verifier claim records
+    ///      the claimed epoch in its own transient slot. Both are cleared between transactions.
     function _advance() internal returns (uint256 e) {
         e = currentEpoch;
         if (block.timestamp >= currentEnd) {
@@ -139,6 +144,7 @@ contract SuperionFeeDistributor is ReentrancyGuard {
             currentEpoch = e;
             epochStart[e] = block.timestamp;
             currentEnd = block.timestamp + epochLength;
+            assembly { tstore(0, 1) }
             emit EpochAdvanced(e, block.timestamp);
         }
     }
@@ -191,15 +197,32 @@ contract SuperionFeeDistributor is ReentrancyGuard {
 
     /// @notice Called by the marketplace when a verifier leaves the registry: voluntary `exitVerifier`, or
     ///         automatic removal after a slash drops the bond under the minimum stake. A missed reveal is not
-    ///         reported here. Never reverts for the market. Current-epoch weight -> 0 and no check-in before
+    ///         reported here. Never reverts for the market. Clears the leaver's weight on the current epoch
+    ///         and, when this transaction closed the previous epoch and no verifier claim for that same
+    ///         epoch has paid yet, clears that just-closed epoch too. No check-in before
     ///         epoch e + 1 + inactivityEpochs (so "exit, keep the capital elsewhere, come back to claim" does not pay).
     function onVerifierInactive(address v) external onlyMarket {
+        _clearVerifierWeight(currentEpoch, v);
+        uint256 advanced;
+        uint256 claimedPrev;
+        if (currentEpoch > 0) {
+            uint256 prev = currentEpoch - 1;
+            bytes32 slot = keccak256(abi.encode(uint256(1), prev));
+            assembly {
+                advanced := tload(0)
+                claimedPrev := tload(slot)
+            }
+            if (advanced != 0 && claimedPrev == 0) _clearVerifierWeight(prev, v);
+        }
         uint256 e = _advance();
-        uint256 w = checkedIn[e][v];
-        if (w > 0) { checkedIn[e][v] = 0; verifierWeight[e] -= w; }
         uint256 until = e + 1 + inactivityEpochs;
         suspendedUntil[v] = until;
         emit VerifierSuspended(v, e, until);
+    }
+
+    function _clearVerifierWeight(uint256 e, address v) internal {
+        uint256 w = checkedIn[e][v];
+        if (w > 0) { checkedIn[e][v] = 0; verifierWeight[e] -= w; }
     }
 
     /// @notice LIVENESS-2026-12-14: a selected juror who never committed, and who is still registered after
@@ -277,6 +300,10 @@ contract SuperionFeeDistributor is ReentrancyGuard {
         if (amount == 0) revert NothingToClaim();
         hasClaimed[kind][token][e][msg.sender] = true;
         pools[kind][token][e].claimed += amount;
+        if (kind == VERIFIERS) {
+            bytes32 slot = keccak256(abi.encode(uint256(1), e));
+            assembly { tstore(slot, 1) }
+        }
         liabilities[token] -= amount;
         IERC20(token).safeTransfer(msg.sender, amount);
         emit Claimed(kind, token, e, msg.sender, amount);

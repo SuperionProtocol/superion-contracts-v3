@@ -219,12 +219,18 @@ describe("USDC provider stake (payment-token escrow, LOCAL)", function () {
     await seat(f, id);
     await vote(f, id, [true, true, true, true, true]);
     const p0 = await f.usdc.balanceOf(f.provider.address);
+    const b0 = await Promise.all(c0.map(async (v) => (await f.market.verifiers(v)).bond));
+    const penalty = (await f.market.disputes(id)).penalty;
     await f.market.resolveDispute(id);
     expect((await f.market.jobs(id)).status).to.equal(5n); // Finalized, provider valid
     expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(50) + U(900) + U(200)); // appeal remainder already accounted? appeal bond 200 paid earlier
     expect((await f.market.jobs(id)).lockedStake).to.equal(0n);
     expect(await f.usdc.balanceOf(await f.market.getAddress())).to.equal(0n);
-    expect((await f.market.verifiers(c0[0])).bond).to.be.lessThan(S(10000)); // overturned majority slashed in SUPER
+    // Round-0 majority voted invalid and was overturned: each loses the duty penalty in SUPER.
+    expect(penalty).to.equal(S(100));
+    for (let i = 0; i < 3; i++) {
+      expect((await f.market.verifiers(c0[i])).bond).to.equal(i < 2 ? b0[i] - penalty : b0[i]);
+    }
   });
 
   it("SUPER jobs still lock and unlock SuperionStakingV2; SUPER non-delivery still burns SUPER", async function () {
@@ -270,6 +276,6 @@ describe("USDC provider stake (payment-token escrow, LOCAL)", function () {
       if (!underCoverage()) expect(size, n).to.be.lessThan(EIP170);
     }
     const marketArt = require("../artifacts/contracts/v3/SuperionJobMarketplaceV3.sol/SuperionJobMarketplaceV3.json");
-    expect((marketArt.deployedBytecode.length - 2) / 2).to.be.lessThan(EIP170);
+    if (!underCoverage()) expect((marketArt.deployedBytecode.length - 2) / 2).to.be.lessThan(EIP170);
   });
 });

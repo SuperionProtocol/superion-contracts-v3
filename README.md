@@ -309,14 +309,14 @@ Requires Node.js 18+ (tested with Node 24) and Python 3 (to fetch pinned test de
 ```bash
 npm ci
 npm run prepare-deps     # Safe 1.4.1 artifacts + Chainlink 1.5.0 sources from npm, SRI/SHA-256 verified
-npx hardhat test         # expected: 513 passing, 0 failing (payment-token provider stake sources; count recorded in CHANGELOG.md)
+npx hardhat test         # expected: 522 passing, 0 failing (payment-token provider stake sources; count recorded in CHANGELOG.md)
 
 cd certificates
 npm ci
 npx hardhat test         # expected: 30 passing
 ```
 
-The V3 stack suite for the **current sources** is **513 passing, 0 failing**, the count [`CHANGELOG.md`](CHANGELOG.md) records for the payment-token provider stake change. The 20 December `onVerifierInactive` fix (commit `beed6258`) was **506 passing, 0 failing**.
+The V3 stack suite for the **current sources** is **522 passing, 0 failing**, the count [`CHANGELOG.md`](CHANGELOG.md) records for the payment-token provider stake change. The 20 December `onVerifierInactive` fix (commit `beed6258`) was **506 passing, 0 failing**.
 The 14 December audit-fix sources (commit `a2c3113`) were **478 passing, 0 failing**.
 The 7 December sources (commit `9dd5c20`) were **464 passing, 0 failing**.
 The 3 December F1+F2 sources (commit `a622955`) were **459 passing, 0 failing**.

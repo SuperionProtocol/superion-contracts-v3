@@ -11,7 +11,7 @@ Nothing deployed. No mainnet. Not audited.
 - `reclaimExpired` / `releaseUndelivered` forfeit the payment-token stake to `SuperionFeeDistributor.addBurnReserve`. Those tokens have no `burn()`; SUPER forfeits are still slashed and burned.
 - A lost dispute splits the payment-token stake with the same bps as SUPER (fee reimbursement, challenger share, deciding-majority share). SUPER-denominated vote fees are converted at the job's frozen `superPerUnit`, rounded down. The remainder goes to the buyback reserve.
 - Unlock and slash bodies moved to the seats module so `SuperionJobMarketplaceV3` stays under EIP-170. Storage layout is unchanged.
-- Tests: `test/payment-token-provider-stake.test.js` plus USDC fixtures/assertions updated for escrow, return, and forfeiture. Full suite **513 passing, 0 failing**.
+- Tests: `test/payment-token-provider-stake.test.js` and `test/usdc-provider-stake.test.js`, plus USDC fixtures/assertions updated for escrow, return, and forfeiture. Full suite **522 passing, 0 failing**.
 - Bytecode (EIP-170 limit 24,576): market 23,820 B (margin 756), seats 17,551 B (margin 7,025). Other stack contracts unchanged.
 
 ## v3 — 20 December — `onVerifierInactive` epoch-boundary fix (Base Sepolia testnet)

@@ -220,6 +220,8 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
 
     /// ASSIGN-GRIEF-2026-12-14: body in the seats module (EIP-170). Same ABI. Also refuses a job that is now
     /// above the live verifier-stake cap, and records `assignedAt` for the acceptance window.
+    /// SUPER jobs lock SUPER in SuperionStakingV2. Other payment tokens escrow `providerStakeBps` of the
+    /// job budget in that token (the provider must `approve` this market first).
     /// whenNotPaused stays here so the pause error is raised by this contract (same selector the other entry points use).
     function assignJob(uint256) external whenNotPaused { _delegateSeats(); }
 
@@ -258,12 +260,13 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
     }
 
     /// ASSIGN-GRIEF-2026-12-14: body in the seats module. After the deadline a missing delivery refunds the
-    /// creator and forfeits the provider's locked stake (it is no longer returned).
+    /// creator and forfeits the provider's locked stake (SUPER burned; other tokens to the buyback reserve).
     function reclaimExpired(uint256) external whenNotPaused { _delegateSeats(); }
 
     /// @notice Creator ends an assignment that has not been delivered, once ASSIGN_GRACE (1 day, seats module)
     ///         has passed since assignJob. `refund` true: escrow back to the creator. false: job is Open again.
-    ///         Either way the provider's locked stake is forfeited. A submitted result is not touched
+    ///         Either way the provider's locked stake is forfeited (SUPER burned; other tokens to the buyback
+    ///         reserve — those tokens have no `burn()`). A submitted result is not touched
     ///         (status is no longer Assigned).
     function releaseUndelivered(uint256, bool) external whenNotPaused { _delegateSeats(); }
 
@@ -349,6 +352,20 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
             returndatacopy(ptr, 0, returndatasize())
             if iszero(ok) { revert(ptr, returndatasize()) }
             return(ptr, returndatasize())
+        }
+    }
+
+    /// Internal DELEGATECALL into the seats module (EIP-170). Used for provider-stake unlock / slash.
+    function _delegateModule(bytes memory data) private returns (bytes memory returndata) {
+        address m = seatModule;
+        assembly ("memory-safe") {
+            let ok := delegatecall(gas(), m, add(data, 0x20), mload(data), 0, 0)
+            let size := returndatasize()
+            returndata := mload(0x40)
+            mstore(returndata, size)
+            returndatacopy(add(returndata, 0x20), 0, size)
+            mstore(0x40, add(returndata, add(size, 0x20)))
+            if iszero(ok) { revert(add(returndata, 0x20), size) }
         }
     }
 
@@ -621,7 +638,7 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
             emit DisputeResolved(jobId, true, byArbiter);
             _payProvider(jobId, j);
         } else {
-            toBurn += _slashAndReimburse(jobId, j, d, bondLeft, feesFromBond, winners, win, bt);
+            toBurn += _slashAndReimburse(jobId, bondLeft, feesFromBond, winners, win, bt);
             emit DisputeResolved(jobId, false, byArbiter);
             _refundCreator(jobId, j);
         }
@@ -634,28 +651,16 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         _burn(toBurn);
     }
 
-    function _slashAndReimburse(uint256 jobId, Job storage j, Dispute storage d, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
+    function _slashAndReimburse(uint256 jobId, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
         internal returns (uint256 burnedSlash)
     {
-        uint256 toChallenger; // SUPER
-        uint256 slashAmt = j.lockedStake;
-        j.lockedStake = 0;
-        if (slashAmt > 0) {
-            staking.slash(j.provider, slashAmt);
-            // FEES-2026-11-26: vote fees paid from a payment-token bond are reimbursed in SUPER at the job's frozen rate.
-            uint256 r = bondRate[jobId];
-            if (r != 0) feesFromBond *= r;
-            uint256 reimb = feesFromBond < slashAmt ? feesFromBond : slashAmt;
-            uint256 rest = slashAmt - reimb;
-            uint256 cShare = (rest * d.slashChallengerBps) / BPS;
-            uint256 vShare = winners > 0 ? (rest * d.slashVerifierBps) / BPS : 0;
-            burnedSlash = rest - cShare - vShare;
-            toChallenger += reimb + cShare;
-            if (vShare > 0) burnedSlash += _payWinners(jobId, d.round, win, vShare, winners, address(superToken));
-            emit ProviderSlashed(jobId, j.provider, slashAmt, burnedSlash);
-        }
-        _send(bt, d.challenger, bondLeft); // bond remainder, in the bond token
-        _send(address(superToken), d.challenger, toChallenger);
+        burnedSlash = abi.decode(
+            _delegateModule(abi.encodeWithSelector(
+                bytes4(keccak256("slashAndReimburse(uint256,uint256,uint256,uint256,uint8,address)")),
+                jobId, bondLeft, feesFromBond, winners, win, bt
+            )),
+            (uint256)
+        );
     }
 
     function _penalize(uint256 jobId, address v, uint256 penalty) internal returns (uint256 p) {
@@ -682,7 +687,7 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         uint256 budget = j.budget;
         j.budget = 0;
         j.status = Status.Finalized;
-        _unlockProvider(j);
+        _unlockProvider(jobId);
 
         address pt = jobPaymentToken[jobId];
         address t = j.treasury;
@@ -696,12 +701,8 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         emit JobFinalized(jobId, j.provider, budget - fee, fee, burned, toStakers);
     }
 
-    function _unlockProvider(Job storage j) internal {
-        uint256 amt = j.lockedStake;
-        if (amt > 0) {
-            j.lockedStake = 0;
-            staking.unlock(j.provider, amt);
-        }
+    function _unlockProvider(uint256 jobId) internal {
+        _delegateModule(abi.encodeWithSelector(bytes4(keccak256("returnProviderStake(uint256)")), jobId));
     }
 
     function _refundCreator(uint256 jobId, Job storage j) internal {

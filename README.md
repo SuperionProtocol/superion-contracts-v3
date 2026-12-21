@@ -243,9 +243,12 @@ What changed compared with the SUPER-only market:
 - `createJobWithToken(paymentToken, budget, duration, jobURI)` lets a creator pay a job in an allow-listed ERC-20.
   `createJob` still pays in SUPER. The allow-list entry (`setPaymentToken`: allowed flag, maximum budget per job, SUPER per
   token unit) can only be set by the market admin, i.e. through the 48 h governance timelock.
-- For a job paid in USDC, the job amount and the fee are paid out in USDC. Provider stake, challenger bond, vote fees,
-  slashing and burning remain in SUPER, using the configured SUPER-per-USDC rate to size the provider stake and the
-  verifier-stake job cap.
+- For a job paid in USDC, the job amount, the fee, and the provider stake (`providerStakeBps` of the USDC budget) are in USDC.
+  The provider approves the market and `assignJob` pulls the stake into escrow. SUPER jobs still lock SUPER in `SuperionStakingV2`.
+  Challenger bonds may still be posted in SUPER or in the payment token. Verifier deposits and juror penalties stay SUPER.
+  Forfeited USDC stake is not burned (USDC has no `burn()`): timeout forfeits go entirely to the fee-distributor buyback reserve;
+  a lost dispute splits the stake with the same bps as a SUPER slash and sends the remainder to that reserve.
+  The configured SUPER-per-USDC rate still sizes the verifier-stake job cap and converts SUPER vote-fee reimbursements.
 - If the frozen treasury of a job is the zero address, the USDC fee goes to `fallbackTreasury` (set to the market admin at
   construction, which is the timelock) so no USDC can get stuck.
 - Tokens that are not allow-listed are refused (`TokenNotAllowed`). A fee-on-transfer token is covered by a test.
@@ -291,7 +294,7 @@ staking `0x0D62…6f99`, timelock `0x2Ea0…bf1E`, draw engine `0x0ecE…7541`, 
 
 - solc **0.8.24**, `viaIR: true`, `evmVersion: cancun`
 - Optimizer **runs = 1** for the market, FrozenVrfDraw, MissionTerms, timelock, guard and CodeMissionSuites
-  (current sources, commit `beed6258`: market runtime 24,357 bytes, under the EIP-170 limit of 24,576, margin 219, as recorded in `CHANGELOG.md`;
+  (current sources: market runtime 23,820 bytes, under the EIP-170 limit of 24,576, margin 756, as recorded in `CHANGELOG.md`; the 20 December deployed market was 24,357 bytes, margin 219;
   the 7 December market was 24,031 bytes, margin 545; the 3 December F1+F2 market was 23,925 bytes; the earlier November USDC market was 24,411 bytes and the SUPER-only market was 23,543 bytes); runs = 200 for other files
 - `SuperionToken.sol`: optimizer disabled, `evmVersion: paris`, no viaIR (original verified settings)
 - `CertificateRegistry.sol`: runs = 200, viaIR, cancun (`certificates/hardhat.config.cjs`)
@@ -306,14 +309,14 @@ Requires Node.js 18+ (tested with Node 24) and Python 3 (to fetch pinned test de
 ```bash
 npm ci
 npm run prepare-deps     # Safe 1.4.1 artifacts + Chainlink 1.5.0 sources from npm, SRI/SHA-256 verified
-npx hardhat test         # expected: 506 passing, 0 failing (onVerifierInactive-fix sources of 20 December 2026, commit beed6258; count recorded in CHANGELOG.md)
+npx hardhat test         # expected: 513 passing, 0 failing (payment-token provider stake sources; count recorded in CHANGELOG.md)
 
 cd certificates
 npm ci
 npx hardhat test         # expected: 30 passing
 ```
 
-The V3 stack suite for the **current sources** (commit `beed6258`) is **506 passing, 0 failing**, the count [`CHANGELOG.md`](CHANGELOG.md) records for the 20 December `onVerifierInactive` fix.
+The V3 stack suite for the **current sources** is **513 passing, 0 failing**, the count [`CHANGELOG.md`](CHANGELOG.md) records for the payment-token provider stake change. The 20 December `onVerifierInactive` fix (commit `beed6258`) was **506 passing, 0 failing**.
 The 14 December audit-fix sources (commit `a2c3113`) were **478 passing, 0 failing**.
 The 7 December sources (commit `9dd5c20`) were **464 passing, 0 failing**.
 The 3 December F1+F2 sources (commit `a622955`) were **459 passing, 0 failing**.

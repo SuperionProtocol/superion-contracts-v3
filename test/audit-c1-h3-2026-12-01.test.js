@@ -117,7 +117,7 @@ describe("Audit Cursor 2026-12-01 H3: MAX_SUPER_PER_UNIT cap (LOCAL, no storage 
     const id = await f.market.nextJobId();
     await f.market.connect(f.creator).createJobWithToken(u, budget, 3600, "ipfs://h3-" + id);
     await f.market.connect(f.provider).assignJob(id);
-    expect((await f.market.jobs(id)).lockedStake).to.equal(U(2)); // 20 % of 10 USDC, in the payment token
+    expect((await f.market.jobs(id)).lockedStake).to.equal(U(2)); // 20 % of 10 USDC
     await f.market.connect(f.provider).submitResult(id, "ipfs://res-" + id);
     await f.market.connect(f.challenger).challengeJobInPaymentToken(id, ethers.id("c" + id));
     expect(await f.market.bondRate(id)).to.equal(r);

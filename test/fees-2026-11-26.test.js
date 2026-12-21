@@ -162,14 +162,16 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       await expect((await ethers.getContractFactory("SuperionFeeDistributor")).deploy(ethers.ZeroAddress, tA, sA)).to.be.revertedWithCustomError(f.fd, "InvalidParams");
     });
 
-    it("A5 provider stake 20 % (governance parameter, no code change): 1000 SUPER locks 200 SUPER; 1000 USDC locks 200 USDC", async function () {
+    it("A5 provider stake 20 % (governance parameter, no code change): 1000 SUPER locks 200 SUPER; 1000 USDC escrows 200 USDC", async function () {
       const f = await loadFixture(baseFixture);
       const l0 = await f.staking.lockedStake(f.provider.address);
       const id1 = await f.market.nextJobId(); await f.market.connect(f.creator).createJob(S(1000), 3600, "a5");
       await expect(f.market.connect(f.provider).assignJob(id1)).to.emit(f.market, "JobAssigned").withArgs(id1, f.provider.address, S(200));
+      const u0 = await f.usdc.balanceOf(f.provider.address);
       const id2 = await f.market.nextJobId(); await f.market.connect(f.creator).createJobWithToken(await f.usdc.getAddress(), U(1000), 3600, "a5u");
       await expect(f.market.connect(f.provider).assignJob(id2)).to.emit(f.market, "JobAssigned").withArgs(id2, f.provider.address, U(200));
-      expect((await f.staking.lockedStake(f.provider.address)) - l0).to.equal(S(200)); // USDC job does not lock SUPER
+      expect((await f.staking.lockedStake(f.provider.address)) - l0).to.equal(S(200));
+      expect(u0 - (await f.usdc.balanceOf(f.provider.address))).to.equal(U(200));
       expect((await f.market.jobs(id2)).lockedStake).to.equal(U(200));
       // the previous 100 % value is still what an un-updated config would give (shows it is only a parameter)
       await f.terms.setParams({ ...PF, providerStakeBps: 10000 });
@@ -275,7 +277,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       await bl.setBlacklisted(f.treasury.address, true);
       await pastWindow(f, id);
       await expect(f.market.finalizeJob(id)).to.emit(f.fd, "TreasuryCredited").withArgs(id, f.treasury.address, U(50));
-      expect(await bl.balanceOf(f.provider.address)).to.equal(U(5900)); // minted 5000 - 200 stake + 900 payout + 200 stake returned
+      expect(await bl.balanceOf(f.provider.address)).to.equal(U(5900)); // minted 5000, paid 200 stake, received 900 + 200 stake
       expect(await f.fd.treasuryOwed(ba, f.treasury.address)).to.equal(U(50));
       await invariant(f, [bl]);
       await expect(f.fd.connect(f.outsider).withdrawTreasury(ba, f.treasury.address)).to.be.revertedWith("blacklisted");
@@ -292,7 +294,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       const id = await job(f, f.usdc, U(1000)); await pastWindow(f, id);
       const p0 = await f.usdc.balanceOf(f.provider.address);
       await expect(f.market.finalizeJob(id)).to.emit(f.market, "JobFinalized").withArgs(id, f.provider.address, U(1000), 0n, 0n, 0n);
-      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(1200)); // 1000 payout + 200 stake returned
+      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(1200)); // 1000 payout + 200 stake
       await invariant(f); await marketEmpty(f);
     });
   });
@@ -491,31 +493,32 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       await f.market.finalizeDispute(id);
       const j1 = await bals(f.usdc, c), js1 = await bals(f.token, c);
       for (let i = 0; i < 3; i++) { expect(j1[i] - j0[i]).to.equal(U(30) + 3333333n); expect(js1[i]).to.equal(js0[i]); }
-      expect(await f.usdc.balanceOf(f.provider.address) - p0).to.equal(U(1100)); // 900 payout + 200 stake returned
+      expect(await f.usdc.balanceOf(f.provider.address) - p0).to.equal(U(1100)); // 900 payout + 200 stake
       expect(await f.fd.burnReserve(ua)).to.equal(U(5) + 1n); // 0.5 % + 1 unit of bond dust
       expect(c0 - (await f.usdc.balanceOf(f.creator.address))).to.equal(U(100));
       await invariant(f); await marketEmpty(f);
       evidence.push({ case: "F1 USDC bond, client loses", bond: "100 USDC", perJuror: "30 USDC + 3.333333 USDC", dustToReserve: "0.000001 USDC" });
     });
 
-    it("F2 client contests in USDC and WINS: full 1000 USDC refund, NO fee, 10 USDC bond back + 90 USDC reimbursed from the provider's 200 USDC stake + 11 USDC", async function () {
+    it("F2 client contests in USDC and WINS: full 1000 USDC refund, NO fee, 10 USDC bond back + 90 USDC reimbursed from the 200 USDC stake + 11 USDC", async function () {
       const f = await loadFixture(baseFixture);
       const id = await job(f, f.usdc, U(1000));
+      const ua = await f.usdc.getAddress();
       const c0 = await f.usdc.balanceOf(f.creator.address), cs0 = await f.token.balanceOf(f.creator.address), ps0 = await f.staking.balanceOf(f.provider.address);
+      const reserve0 = await f.fd.burnReserve(ua);
       await f.market.connect(f.creator).challengeJobInPaymentToken(id, ethers.id("f2"));
       const c = await seat(f, id); const j0 = await bals(f.usdc, c), js0 = await bals(f.token, c);
       await vote(f, id, [false, false, false]); await f.market.resolveDispute(id); await pastWindow(f, id);
       const sup0 = await f.token.totalSupply(), blk = await ethers.provider.getBlockNumber();
-      const reserve0 = await f.fd.burnReserve(await f.usdc.getAddress());
       await f.market.finalizeDispute(id);
       expect((await f.fd.queryFilter(f.fd.filters.FeeDistributed(), blk + 1)).length).to.equal(0); // no 10 %
       expect((await f.usdc.balanceOf(f.creator.address)) - c0).to.equal(U(1000) - U(100) + U(10) + U(90) + U(11));
       expect((await f.token.balanceOf(f.creator.address)) - cs0).to.equal(0n);
-      expect(ps0 - (await f.staking.balanceOf(f.provider.address))).to.equal(0n); // USDC stake, SUPER untouched
+      expect(ps0 - (await f.staking.balanceOf(f.provider.address))).to.equal(0n);
       const j1 = await bals(f.usdc, c), js1 = await bals(f.token, c), share = U(11) / 3n;
-      for (let i = 0; i < 3; i++) { expect(j1[i] - j0[i]).to.equal(U(30) + share); expect(js1[i]).to.equal(js0[i]); }
+      for (let i = 0; i < 3; i++) { expect(j1[i] - j0[i]).to.equal(U(30) + share); expect(js1[i] - js0[i]).to.equal(0n); }
       expect(await f.token.totalSupply()).to.equal(sup0);
-      expect((await f.fd.burnReserve(await f.usdc.getAddress())) - reserve0).to.equal(U(88) + (U(11) - share * 3n));
+      expect((await f.fd.burnReserve(ua)) - reserve0).to.equal(U(88) + (U(11) - share * 3n));
       await invariant(f); await marketEmpty(f);
       evidence.push({ case: "F2 USDC bond, client wins", refundUSDC: "1000", feeTaken: "0", bondBackUSDC: "10", reimbursedUSDC: "90 + 11" });
     });
@@ -534,7 +537,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       await vote(f, id, [true, true, true, true, true]); await f.market.resolveDispute(id);
       const a1 = await bals(f.usdc, c1);
       for (let i = 0; i < 5; i++) expect(a1[i] - a0[i]).to.equal(U(30) + U(2)); // vote fee + 10 USDC bond remainder / 5
-      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(-U(200) + U(50) + U(900) + U(200)); // appeal bond, remainder, payout, stake returned
+      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(-U(200) + U(50) + U(900) + U(200)); // appeal + remainder + payout + stake
       for (let i = 0; i < 3; i++) expect((await f.market.verifiers(c0[i])).bond).to.equal(i < 2 ? b0[i] - S(100) : b0[i]);
       await invariant(f); await marketEmpty(f);
     });
@@ -549,9 +552,9 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       const c1 = await seat(f, id); const a0 = await bals(f.usdc, c1);
       await vote(f, id, [false, false, false, false, false]); await f.market.resolveDispute(id);
       const a1 = await bals(f.usdc, c1);
-      const slashShare = U(11) / 5n; // 10 % of (200 stake - 90 round-0 fees) split across 5 appeal winners
-      for (let i = 0; i < 5; i++) expect(a1[i] - a0[i]).to.equal(U(30) + U(10) + slashShare);
-      expect((await f.usdc.balanceOf(f.creator.address)) - cr0).to.equal(U(910) + U(90) + U(11)); // refund + bond back + slash reimbursement
+      // vote fee 30 + appeal remainder 10 + slash verifier share: round-0 fees 90, stake 200, rest 110, 10% = 11, 11/5 = 2.2
+      for (let i = 0; i < 5; i++) expect(a1[i] - a0[i]).to.equal(U(30) + U(10) + U(11) / 5n);
+      expect((await f.usdc.balanceOf(f.creator.address)) - cr0).to.equal(U(910) + U(90) + U(11)); // bond remainder + USDC stake reimbursement
       await invariant(f); await marketEmpty(f);
     });
 
@@ -594,9 +597,9 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       for (const id of ids) await f.market.connect(f.outsider).resolveStale(id);
       const p0 = await f.usdc.balanceOf(f.provider.address), c0 = await f.usdc.balanceOf(f.creator.address), cs0 = await f.token.balanceOf(f.creator.address);
       await f.market.arbitrate(ids[0], true);
-      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(100) + U(900) + U(200)); // bond + payout + USDC stake returned
+      expect((await f.usdc.balanceOf(f.provider.address)) - p0).to.equal(U(100) + U(900) + U(200));
       await f.market.arbitrate(ids[1], false);
-      expect((await f.usdc.balanceOf(f.creator.address)) - c0).to.equal(U(100) + U(1000) + U(20)); // bond + refund + 10 % of the 200 USDC stake
+      expect((await f.usdc.balanceOf(f.creator.address)) - c0).to.equal(U(100) + U(1000) + U(20)); // +10 % of the 200 USDC stake
       expect((await f.token.balanceOf(f.creator.address)) - cs0).to.equal(0n);
       await invariant(f); await marketEmpty(f);
     });
@@ -608,7 +611,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       const hook = await (await ethers.getContractFactory("MockHookToken")).deploy(); const ha = await hook.getAddress();
       await f.market.setPaymentToken(ha, true, U(1000000), SPU);
       await hook.mint(f.creator.address, U(10000)); await hook.connect(f.creator).approve(await f.market.getAddress(), ethers.MaxUint256);
-      await hook.mint(f.provider.address, U(10000)); await hook.connect(f.provider).approve(await f.market.getAddress(), ethers.MaxUint256);
+      await hook.mint(f.provider.address, U(400)); await hook.connect(f.provider).approve(await f.market.getAddress(), ethers.MaxUint256);
       const id = await job(f, hook, U(1000)), id2 = await job(f, hook, U(1000));
       await pastWindow(f, id2);
       await hook.setHook(await f.fd.getAddress(), f.fd.interface.encodeFunctionData("withdrawTreasury", [ha, f.treasury.address]));
@@ -617,7 +620,7 @@ describe("FEES 2026-11-26: 10 % fee split, active verifiers, USDC shares, burn r
       await hook.setHook(await f.market.getAddress(), f.market.interface.encodeFunctionData("finalizeJob", [id2]));
       await f.market.finalizeJob(id2); // id2 itself finalizes normally; the hook's re-entry attempt fails
       expect((await f.market.jobs(id2)).status).to.equal(5n); // Finalized exactly once
-      expect(await hook.balanceOf(f.provider.address)).to.equal(U(11800)); // minted 10000 - 400 stake + 1800 payout + 400 stake returned
+      expect(await hook.balanceOf(f.provider.address)).to.equal(U(2200)); // minted 400 for two 200 stakes, then 2x (900 payout + 200 stake)
       expect(await hook.lastHookOk()).to.equal(false); expect((await hook.lastHookRet()).slice(0, 10)).to.equal(REENTRANT);
       await invariant(f, [hook]);
     });

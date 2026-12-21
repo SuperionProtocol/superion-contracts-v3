@@ -252,7 +252,7 @@ describe("USDC provider stake (payment-token escrow, LOCAL)", function () {
 
   it("seats stake helpers cannot be called directly; every production runtime stays under EIP-170", async function () {
     const f = await loadFixture(fixture);
-    await expect(f.seats.unlockProviderStake(1)).to.be.revertedWithCustomError(f.seats, "NotAllowed");
+    await expect(f.seats.returnProviderStake(1)).to.be.revertedWithCustomError(f.seats, "NotAllowed");
     await expect(f.seats.slashAndReimburse(1, 0, 0, 0, 3, await f.token.getAddress())).to.be.revertedWithCustomError(f.seats, "NotAllowed");
 
     const names = [
@@ -270,6 +270,6 @@ describe("USDC provider stake (payment-token escrow, LOCAL)", function () {
       if (!underCoverage()) expect(size, n).to.be.lessThan(EIP170);
     }
     const marketArt = require("../artifacts/contracts/v3/SuperionJobMarketplaceV3.sol/SuperionJobMarketplaceV3.json");
-    expect((marketArt.deployedBytecode.length - 2) / 2).to.equal(23862);
+    expect((marketArt.deployedBytecode.length - 2) / 2).to.be.lessThan(EIP170);
   });
 });

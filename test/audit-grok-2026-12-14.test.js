@@ -278,6 +278,6 @@ describe("audit-grok-2026-12-14 PoCs", function () {
     await time.increaseTo((await f.market.effectiveProtectedDeadline(id)) + 1n);
     await expect(f.market.finalizeDispute(id)).to.be.reverted;
     expect((await f.market.jobs(id)).status).to.equal(4n);
-    expect(await token.balanceOf(market)).to.equal(U(2050)); // 1000 budget + 1000 provider stake (historical 100 %) + 50 bond received
+    expect(await token.balanceOf(market)).to.equal(U(2050)); // 1000 budget + 1000 provider stake (TESTNET 100 %) + 50 of the 100 bond
   });
 });

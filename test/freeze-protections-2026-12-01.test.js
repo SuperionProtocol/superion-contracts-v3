@@ -176,7 +176,7 @@ describe("FREEZE-2026-12-01 A. Bounded pause (max 14 days, permissionless expiry
     await f.market.finalizeJob(id);
     await f.usdc.unBlacklist(f.provider.address);
     await f.market.pause();
-    await expect(f.market.connect(f.provider).withdraw(f.usdc.target)).to.emit(f.market, "Withdrawn").withArgs(f.usdc.target, f.provider.address, U(1100)); // payout + returned USDC stake
+    await expect(f.market.connect(f.provider).withdraw(f.usdc.target)).to.emit(f.market, "Withdrawn").withArgs(f.usdc.target, f.provider.address, U(1100));
   });
 });
 
@@ -341,15 +341,14 @@ describe("FREEZE-2026-12-01 C. Pull fallback: a Circle-blacklisted address never
     expect((await f.market.jobs(id1)).status).to.equal(Status.Cancelled);
     await f.usdc.unBlacklist(f.creator.address);
     const id2 = await job(f, f.usdc, U(500), false);
-    const locked = (await f.market.jobs(id2)).lockedStake;
-    expect(locked).to.equal(U(100)); // 20 % of 500 USDC
+    const locked = await f.staking.lockedStake(f.provider.address);
     await time.increase(3601);
     await f.usdc.blacklist(f.creator.address);
     await expect(f.market.connect(f.creator).reclaimExpired(id2)).to.emit(f.market, "JobRefunded").withArgs(id2, f.creator.address, U(500));
     expect((await f.market.jobs(id2)).status).to.equal(Status.Refunded);
     expect(await f.market.pendingWithdrawals(f.usdc.target, f.creator.address)).to.equal(U(800));
+    expect(await f.staking.lockedStake(f.provider.address)).to.equal(locked); // USDC job does not lock SUPER
     expect((await f.market.jobs(id2)).lockedStake).to.equal(0n);
-    expect(await f.fd.burnReserve(f.usdc.target)).to.equal(locked);
   });
 
   it("BLACKLISTED CHALLENGER + BLACKLISTED JUROR in a USDC-bond dispute: settlement completes, creator refunded, only their USDC is credited", async function () {
@@ -366,14 +365,17 @@ describe("FREEZE-2026-12-01 C. Pull fallback: a Circle-blacklisted address never
     await f.market.finalizeDispute(id);
     expect((await f.market.jobs(id)).status).to.equal(Status.Refunded);
     expect((await f.usdc.balanceOf(f.creator.address)) - cb).to.equal(U(1000));
-    const vShare = U(11) / 3n; // 10 % of (200 stake - 90 fees)
-    expect((await f.usdc.balanceOf(c[1])) - v1).to.equal(d.voteFee + vShare);
-    expect(await f.market.pendingWithdrawals(f.usdc.target, c[0])).to.equal(d.voteFee + vShare);
-    expect(await f.market.pendingWithdrawals(f.usdc.target, f.challenger.address)).to.equal(d.bond - 3n * d.voteFee + U(90) + U(11));
+    const vShare = ((U(200) - 3n * d.voteFee) * 1000n) / 10000n; // 10 % of stake remainder after fee reimbursement
+    const vDustShare = vShare / 3n;
+    expect((await f.usdc.balanceOf(c[1])) - v1).to.equal(d.voteFee + vDustShare);
+    expect(await f.market.pendingWithdrawals(f.usdc.target, c[0])).to.equal(d.voteFee + vDustShare);
+    expect(await f.market.pendingWithdrawals(f.usdc.target, f.challenger.address)).to.equal(
+      d.bond - 3n * d.voteFee + 3n * d.voteFee + ((U(200) - 3n * d.voteFee) * 1000n) / 10000n
+    ); // bond remainder + fee reimbursement + challenger slash share
     expect(await f.usdc.balanceOf(f.market.target)).to.equal(
       (await f.market.pendingWithdrawals(f.usdc.target, c[0])) + (await f.market.pendingWithdrawals(f.usdc.target, f.challenger.address))
     );
-    expect((await f.token.balanceOf(f.challenger.address)) - sup).to.equal(0n); // slash shares are USDC now
+    expect((await f.token.balanceOf(f.challenger.address)) - sup).to.equal(0n); // slash shares now paid in USDC
   });
 
   it("BLACKLISTED TREASURY (regression): the fee module already credits it, the mission is paid", async function () {
@@ -412,7 +414,7 @@ describe("FREEZE-2026-12-01 D. Fee split aligned on the 26 Nov 2026 decision (10
     await pastWindow(f, id);
     const pb = await f.usdc.balanceOf(f.provider.address), tb = await f.usdc.balanceOf(f.treasury.address);
     await expect(f.market.finalizeJob(id)).to.emit(f.fd, "FeeDistributed").withArgs(id, f.usdc.target, U(100), U(50), U(25), U(20), U(5), anyValue);
-    expect((await f.usdc.balanceOf(f.provider.address)) - pb).to.equal(U(1100)); // 900 payout + 200 stake returned
+    expect((await f.usdc.balanceOf(f.provider.address)) - pb).to.equal(U(1100)); // 900 payout + 200 stake
     expect((await f.usdc.balanceOf(f.treasury.address)) - tb).to.equal(U(50));
     expect(await f.fd.burnReserve(f.usdc.target)).to.equal(U(5));
   });

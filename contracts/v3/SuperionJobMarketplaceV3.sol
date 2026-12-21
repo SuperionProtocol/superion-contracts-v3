@@ -5,10 +5,6 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {MarketV3Base, IStakingV3} from "./MarketV3Base.sol";
 
 interface ISeatModuleId { function SEATS_MODULE_ID() external view returns (bytes32); }
-interface ISeatStake {
-    function unlockProviderStake(uint256 jobId) external;
-    function slashAndReimburse(uint256 jobId, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt) external returns (uint256 burnedSlash);
-}
 import "../v2/ISuperToken.sol";
 import {FrozenVrfDraw} from "../vrf/FrozenVrfDraw.sol";
 import {MissionTerms} from "../terms/MissionTerms.sol";
@@ -224,8 +220,8 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
 
     /// ASSIGN-GRIEF-2026-12-14: body in the seats module (EIP-170). Same ABI. Also refuses a job that is now
     /// above the live verifier-stake cap, and records `assignedAt` for the acceptance window.
-    /// SUPER jobs lock the provider stake in SuperionStakingV2. Other payment tokens pull that stake
-    /// (`providerStakeBps` of `budget`) into escrow in the job's payment token.
+    /// SUPER jobs lock SUPER in SuperionStakingV2. Other payment tokens escrow `providerStakeBps` of the
+    /// job budget in that token (the provider must `approve` this market first).
     /// whenNotPaused stays here so the pause error is raised by this contract (same selector the other entry points use).
     function assignJob(uint256) external whenNotPaused { _delegateSeats(); }
 
@@ -249,7 +245,7 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         Job storage j = jobs[jobId];
         if (j.status != Status.Completed) revert InvalidState();
         if (_activeTimestamp() <= _protectedDeadline[jobId]) revert TooEarly();
-        _payProvider(jobId, j); // also returns the provider stake (SUPER unlock, or payment-token escrow)
+        _payProvider(jobId, j);
     }
 
     function cancelJob(uint256 jobId) external nonReentrant whenNotPaused {
@@ -359,13 +355,18 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         }
     }
 
-    /// Internal DELEGATECALL into the seats module (EIP-170). Bubbles the module revert.
-    function _delegateSeatsData(bytes memory data) private returns (bytes memory ret) {
-        (bool ok, bytes memory r) = seatModule.delegatecall(data);
-        if (!ok) {
-            assembly ("memory-safe") { revert(add(r, 32), mload(r)) }
+    /// Internal DELEGATECALL into the seats module (EIP-170). Used for provider-stake unlock / slash.
+    function _delegateModule(bytes memory data) private returns (bytes memory returndata) {
+        address m = seatModule;
+        assembly ("memory-safe") {
+            let ok := delegatecall(gas(), m, add(data, 0x20), mload(data), 0, 0)
+            let size := returndatasize()
+            returndata := mload(0x40)
+            mstore(returndata, size)
+            returndatacopy(add(returndata, 0x20), 0, size)
+            mstore(0x40, add(returndata, add(size, 0x20)))
+            if iszero(ok) { revert(add(returndata, 0x20), size) }
         }
-        return r;
     }
 
     function _engine() internal view override returns (FrozenVrfDraw) { return drawEngine; }
@@ -637,7 +638,7 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
             emit DisputeResolved(jobId, true, byArbiter);
             _payProvider(jobId, j);
         } else {
-            toBurn += _slashAndReimburse(jobId, j, d, bondLeft, feesFromBond, winners, win, bt);
+            toBurn += _slashAndReimburse(jobId, bondLeft, feesFromBond, winners, win, bt);
             emit DisputeResolved(jobId, false, byArbiter);
             _refundCreator(jobId, j);
         }
@@ -650,11 +651,14 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         _burn(toBurn);
     }
 
-    function _slashAndReimburse(uint256 jobId, Job storage, Dispute storage, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
+    function _slashAndReimburse(uint256 jobId, uint256 bondLeft, uint256 feesFromBond, uint256 winners, uint8 win, address bt)
         internal returns (uint256 burnedSlash)
     {
         burnedSlash = abi.decode(
-            _delegateSeatsData(abi.encodeCall(ISeatStake.slashAndReimburse, (jobId, bondLeft, feesFromBond, winners, win, bt))),
+            _delegateModule(abi.encodeWithSelector(
+                bytes4(keccak256("slashAndReimburse(uint256,uint256,uint256,uint256,uint8,address)")),
+                jobId, bondLeft, feesFromBond, winners, win, bt
+            )),
             (uint256)
         );
     }
@@ -697,9 +701,8 @@ contract SuperionJobMarketplaceV3 is MarketV3Base {
         emit JobFinalized(jobId, j.provider, budget - fee, fee, burned, toStakers);
     }
 
-    /// SUPER jobs unlock SuperionStakingV2. Other payment tokens return the escrowed provider stake.
     function _unlockProvider(uint256 jobId) internal {
-        _delegateSeatsData(abi.encodeCall(ISeatStake.unlockProviderStake, (jobId)));
+        _delegateModule(abi.encodeWithSelector(bytes4(keccak256("returnProviderStake(uint256)")), jobId));
     }
 
     function _refundCreator(uint256 jobId, Job storage j) internal {
